@@ -1,0 +1,125 @@
+# Quy tắc self-control gắn với intent
+
+Tài liệu này dùng khi thêm một self-control mới mà robot phải chạy một intent của engine, ví dụ animation, âm thanh hệ thống, hoặc giọng đọc của engine.
+
+Self-control mới phải đi cùng luồng với các self-control hiện có, lấy bắn pháo hoa làm mẫu. Áp dụng cho Xiaozhi và cho các backend OpenAI, Gemini dùng chung `ToolDefs`.
+
+## Câu hỏi chỉ lấy thông tin thì AI đọc
+
+Một số tool chỉ lấy dữ liệu rồi trả về cho model. Chúng không gắn với intent, nên AI đọc kết quả. Giọng đó là giọng AI, đi theo mức âm lượng thoại (`tts_rx_mode`, `tts_rx_gain`, `tts_gain_pct`).
+
+Ví dụ:
+
+- Hỏi phần trăm pin: `self.battery.get` lấy phần trăm, trạng thái sạc, và câu tóm tắt. AI nhận dữ liệu đó rồi tự nói.
+- Trạng thái thiết bị: `self.get_device_status`.
+- Tóm tắt và trạng thái bàn cờ: `self.chess.*`, `self.xiangqi.*`, `self.caro.*`, `self.connect4.*`, `self.reversi.*`, `self.checkers.*`, `self.go9.*`.
+- Mô tả ảnh: `self.camera.analyze_photo`.
+- Hiện hoặc tắt mã QR trang cấu hình: `self.vector.show_web_qr`, `self.vector.hide_web_qr`.
+
+Quy tắc âm thanh theo âm lượng hệ thống, chờ intent kết thúc, và gửi `xong hành động` chỉ áp dụng khi tool chạy một intent của engine. Khi đó tiếng phát ra là hiệu ứng, animation, hoặc giọng đọc của engine.
+
+Nếu một tool vừa lấy thông tin vừa chạy intent, phần intent theo quy tắc bên dưới. Phần AI đọc sau đó vẫn là giọng AI.
+
+## 1. Đăng ký và gọi hành động
+
+- Khai báo tool trong `ToolDefs` để Xiaozhi MCP và OpenAI/Gemini cùng thấy một danh sách.
+- Chỉ chạy intent khi model gọi đúng tool. Không bắt keyword từ câu nói.
+- Tool trả về tên intent `intent_*` và tham số mà engine nhận.
+- Tham số cloud gửi đúng tên trong `user_intent_map.json`. Với mỗi cặp thay thế, chỉ gửi tên cloud, ví dụ `speakable_location_string`. Engine tự đổi sang tên nội bộ. Gửi cả hai tên sẽ bị bỏ vì đích đã có giá trị.
+- Giá trị tham số phải đúng kiểu engine đang đọc. Ví dụ ngày/đêm của thời tiết là `D` hoặc `N`.
+- Hành động từ giao diện web không được gắn cờ hoàn thành của self-control bằng giọng nói.
+
+## 2. Hai chế độ làm hành động
+
+Cài đặt `self_control_immediate` quyết định thời điểm chạy intent.
+
+Khi tắt, giữ luồng cũ:
+
+1. AI nói câu mô tả.
+2. Sau khi câu đó phát xong, mới gửi intent cho engine.
+3. Mic đóng trong lúc hành động chạy.
+
+Khi bật, làm ngay:
+
+1. Intent chạy ngay khi tool khớp.
+2. Câu mô tả của AI trong lượt đó không được phát.
+3. Mic đóng trong lúc hành động chạy.
+
+Cả hai chế độ dùng chung phần âm lượng hệ thống và phần kết thúc hành động bên dưới.
+
+## 3. Âm thanh phải theo âm lượng hệ thống
+
+Âm thanh của intent là âm thanh hệ thống: hiệu ứng, animation, và giọng đọc do engine tạo. Các âm này phải to nhỏ theo `master_volume`, giống các self-control khác.
+
+- `master_volume` từ 0 đến 5 tương ứng mức RX `0`, `52`, `62`, `72`, `78`, `84`.
+- Giọng AI dùng mức loa thoại riêng (`tts_rx_mode`, `tts_rx_gain`, `tts_gain_pct`). Mức này chỉ dành cho lúc AI đang nói.
+- Trước khi intent bắt đầu phát âm thanh hệ thống, trả loa về mức hệ thống bằng `alsaRestoreSystemRX()`.
+- Trong lúc intent đang phát, không mở lại mức loa thoại. Mức thoại làm âm thanh hệ thống to lên dù âm lượng hệ thống đang nhỏ.
+- Không để giọng AI phát chồng lên âm thanh của intent. Âm thanh hệ thống và giọng AI dùng chung loa RX, nên câu AI đang phát sẽ chen vào và kéo âm lượng lên.
+- Sau khi giọng AI kết thúc, loa phải trở lại mức hệ thống trước khi intent phát tiếp, nếu intent còn âm thanh.
+- Kiểm tra với âm lượng hệ thống thấp, kể cả mức nhỏ nhất còn nghe được. Âm thanh intent phải nhỏ theo mức đó. Đổi âm lượng hệ thống lên thì âm thanh intent phải to theo.
+
+## 4. Mic và kết thúc hành động
+
+Trong lúc intent chạy, mic ở trạng thái đóng. Không tự mở lại mic giữa animation.
+
+Khi intent thật sự kết thúc, engine ghi tín hiệu hoàn thành nếu lượt self-control bằng giọng nói đã được gắn cờ chờ. Chỉ tính là xong khi tín hiệu thuộc đúng hành động đang chạy.
+
+- Chờ đến khi intent của hành động đó kết thúc.
+- Bỏ qua tín hiệu không thuộc hành động đang chạy, kể cả `silence`.
+- `silence` có thể xuất hiện trong lúc hành động vẫn đang chạy. Giữ cờ chờ để hành động thật còn báo xong được.
+- Không lấy một tín hiệu hoàn thành bất kỳ làm mốc kết thúc.
+- Có giới hạn thời gian chờ. Hết thời gian thì dọn cờ chờ, rồi vẫn kết thúc lượt theo mục 5.
+
+Cài đặt `self_control_resume` (“Sau self-control”) quyết định việc mở lại mic:
+
+Khi bật:
+
+1. Sau khi intent kết thúc, gửi detect đúng chữ `xong hành động`.
+2. Mọi loại AI, và mọi self-control có gắn với intent, đều gửi đúng cụm này. Không nối thêm tên hành động, tóm tắt thời tiết, địa điểm, nhiệt độ, hay câu hướng dẫn.
+3. Xiaozhi không nhận ổn định khi listen detect mang quá nhiều ký tự. Câu dài làm lượt đó chờ giọng nói rồi hết thời gian.
+4. AI được nói ở lượt tiếp theo. Lượt này phải phát được tiếng, kể cả khi lượt trước đã tắt câu mô tả.
+5. Sau câu trả lời đó, mic mở lại nếu đang ở chế độ nghe liên tục.
+
+Khi tắt:
+
+1. Hành động kết thúc thì dừng.
+2. Không gửi `xong hành động`.
+3. Mic đóng cho đến khi người dùng gọi Hey Vector hoặc bấm nút lưng.
+
+Hành vi mở và đóng mic của self-control mới phải giống các self-control khác trong cùng một lựa chọn “Sau self-control” và cùng chế độ nghe.
+
+## 5. Lời AI trong lúc hành động
+
+- Khi chế độ làm ngay đang bật, không phát câu mô tả của AI.
+- Khi hành động tự có âm thanh hoặc giọng đọc của engine, không thêm câu AI vào giữa lúc intent đang chạy.
+- Nếu “Sau self-control” đang bật, phần AI cần nói được để sang lượt `xong hành động`. Lượt đó chỉ nhận đúng cụm `xong hành động`.
+- Nếu “Sau self-control” đang tắt, hành động kết thúc thì dừng, mic vẫn đóng cho đến lần đánh thức tiếp theo.
+- Lượt `xong hành động` phải xóa trạng thái tắt tiếng của lượt trước, rồi mới phát câu trả lời.
+
+## 6. Bật tắt tính năng
+
+Nếu self-control có công tắc riêng trên trang `:8080`:
+
+- Khi bật, câu hỏi tương ứng gọi tool self-control và chạy intent theo các mục trên.
+- Khi tắt, câu hỏi đó đi theo hội thoại AI bình thường, không chạy intent của self-control.
+- Công tắc chỉ đổi việc có gọi self-control hay không. Khi đã gọi, âm lượng, mic, và “Sau self-control” vẫn theo các quy tắc này.
+
+## 7. Ngoại lệ đã có
+
+Blackjack đóng phiên Xiaozhi sau khi xác nhận, để phần nghe tại chỗ dùng được. Self-control mới chỉ được khác luồng mic khi có yêu cầu riêng như vậy. Phần âm lượng hệ thống vẫn giữ nguyên.
+
+Ảnh chụp và một số trò cần cube có thể chờ câu nói xong rồi mới nhận intent. Việc chờ này không được mở mic giữa hành động, và không được để âm thanh intent chạy ở mức loa thoại.
+
+## 8. Việc cần kiểm tra trước khi coi là xong
+
+- Hỏi phần trăm pin và các câu chỉ lấy thông tin: AI đọc kết quả, không chạy intent.
+- Hỏi bằng Xiaozhi và bằng backend đang dùng. Cả hai phải chạy cùng một intent và cùng một cách kết thúc.
+- Chế độ nói xong mới làm: AI nói mô tả, rồi intent mới chạy.
+- Chế độ làm ngay: intent chạy ngay, câu mô tả không phát.
+- Trong lúc intent chạy, không có câu AI chen vào âm thanh hệ thống.
+- Âm lượng hệ thống thấp thì âm thanh intent nhỏ theo. Âm lượng hệ thống cao thì âm thanh intent to theo.
+- “Sau self-control” bật: intent xong thì gửi đúng `xong hành động`, không gửi câu dài. AI nói được, mic mở lại theo chế độ nghe liên tục.
+- “Sau self-control” tắt: intent xong thì dừng, mic đóng cho đến Hey Vector hoặc nút lưng.
+- Tín hiệu `silence` hoặc tín hiệu của hành động khác không được kết thúc intent đang chạy.
+- Nếu có công tắc riêng, tắt công tắc thì câu hỏi đi theo hội thoại AI bình thường.
