@@ -47,6 +47,17 @@ Khi bật, làm ngay:
 
 Cả hai chế độ dùng chung phần âm lượng hệ thống và phần kết thúc hành động bên dưới.
 
+Mọi self-control gắn với intent đều theo cùng cách kết thúc lượt, gồm pháo hoa, thời tiết, hỏi giờ, và các hành động khác trả về `intent_*`. Không làm riêng cho từng hành động.
+
+Khi chế độ làm ngay đang bật:
+
+1. Intent chạy ngay khi tool khớp.
+2. Sau khi kết quả tool đã được gửi, kết thúc lượt hiện tại. Không chờ hết câu mô tả đang bị tắt tiếng.
+3. Với thời tiết, chờ animation xong rồi mới gửi kết quả tool. Ngay sau đó kết thúc lượt, không chờ các câu thời tiết đang bị tắt tiếng.
+4. Intent vẫn chạy đến khi hành động thật sự xong.
+
+Khi chế độ nói xong mới làm đang bật, câu mô tả phải phát hết rồi intent mới chạy. Không cắt câu mô tả đó.
+
 ## 3. Âm thanh phải theo âm lượng hệ thống
 
 Âm thanh của intent là âm thanh hệ thống: hiệu ứng, animation, và giọng đọc do engine tạo. Các âm này phải to nhỏ theo `master_volume`, giống các self-control khác.
@@ -77,9 +88,10 @@ Khi bật:
 
 1. Sau khi intent kết thúc, gửi detect đúng chữ `xong hành động`.
 2. Mọi loại AI, và mọi self-control có gắn với intent, đều gửi đúng cụm này. Không nối thêm tên hành động, tóm tắt thời tiết, địa điểm, nhiệt độ, hay câu hướng dẫn.
-3. Xiaozhi không nhận ổn định khi listen detect mang quá nhiều ký tự. Câu dài làm lượt đó chờ giọng nói rồi hết thời gian.
-4. AI được nói ở lượt tiếp theo. Lượt này phải phát được tiếng, kể cả khi lượt trước đã tắt câu mô tả.
-5. Sau câu trả lời đó, mic mở lại nếu đang ở chế độ nghe liên tục.
+3. Nếu lượt trước còn đang kết thúc, chờ lượt đó dừng rồi mới gửi `xong hành động`. Không bỏ cụm này chỉ vì lượt trước chưa kịp dừng.
+4. Xiaozhi không nhận ổn định khi listen detect mang quá nhiều ký tự. Câu dài làm lượt đó chờ giọng nói rồi hết thời gian.
+5. AI được nói ở lượt tiếp theo. Lượt này phải phát được tiếng, kể cả khi lượt trước đã tắt câu mô tả.
+6. Sau câu trả lời đó, mic mở lại nếu đang ở chế độ nghe liên tục.
 
 Khi tắt:
 
@@ -116,7 +128,9 @@ Blackjack đóng phiên Xiaozhi sau khi xác nhận, để phần nghe tại ch�
 - Hỏi phần trăm pin và các câu chỉ lấy thông tin: AI đọc kết quả, không chạy intent.
 - Hỏi bằng Xiaozhi và bằng backend đang dùng. Cả hai phải chạy cùng một intent và cùng một cách kết thúc.
 - Chế độ nói xong mới làm: AI nói mô tả, rồi intent mới chạy.
-- Chế độ làm ngay: intent chạy ngay, câu mô tả không phát.
+- Chế độ làm ngay: intent chạy ngay, câu mô tả không phát. Sau khi kết quả tool đã gửi, lượt đó kết thúc mà không chờ hết audio bị tắt tiếng.
+- Thời tiết ở chế độ làm ngay: animation xong và kết quả tool đã gửi thì lượt kết thúc ngay, rồi mới gửi `xong hành động` nếu “Sau self-control” đang bật.
+- Mọi self-control gắn với intent dùng cùng cách kết thúc lượt này, trên Xiaozhi và trên backend đang dùng.
 - Trong lúc intent chạy, không có câu AI chen vào âm thanh hệ thống.
 - Âm lượng hệ thống thấp thì âm thanh intent nhỏ theo. Âm lượng hệ thống cao thì âm thanh intent to theo.
 - “Sau self-control” bật: intent xong thì gửi đúng `xong hành động`, không gửi câu dài. AI nói được, mic mở lại theo chế độ nghe liên tục.
