@@ -454,8 +454,10 @@ make
 ./deploy.sh <robot-ip>
 ```
 
-`deploy.sh` also deploys `xiaozhi-play-bridge` unit/script and restarts `anki-robot.target`.  
-Note: bridge files are in `deploy.sh` but **not** in `vic-cloudless.bb` `do_install` (**VERIFIED** gap) — OTA image may lack bridge unless added elsewhere (**UNVERIFIED** whether another recipe installs it).
+`deploy.sh` deploys `extra/xiaozhi-play` (ALSA player), `xiaozhi-play-bridge` unit/script, and restarts `anki-robot.target`.  
+**VERIFIED gap (fixed in `deploy.sh` 2026-12-19):** older `deploy.sh` shipped **bridge only** — robots missing `/anki/bin/xiaozhi-play` fell back to `tinyplay` (no `-n`) and Hands Up / TTS SFX could stay silent. Always confirm the real ARM binary from `extra/xiaozhi-play`, not a symlink to `tinyplay`.  
+Bridge/player files are in `deploy.sh` but **not** in `vic-cloudless.bb` `do_install` (**VERIFIED** gap) — OTA image may lack them unless added elsewhere (**UNVERIFIED** whether another recipe installs them).  
+**Build tip:** use Go **1.24.x** for ARM `vic-cloud` — Go **1.26** produced a segfaulting binary on-robot (**VERIFIED** Vector-S8G5 2026-12-18). `make` calls `go` from `PATH`. On this machine that is Go 1.26 unless `PATH` starts with `$HOME/.anki/go/dist/1.24.4/go/bin`. After build, `strings build/vic-cloud | grep -m1 go1.24.4` (**VERIFIED** 2026-12-20).
 
 **Must re-run after victor hot-deploy** — see §3 “cloudless wipe”. Existing `build/vic-cloud` + `build/en-US/` can be redeployed without rebuilding if artifacts are already present (**VERIFIED** 2026-08-08).
 
@@ -609,6 +611,9 @@ ssh -i ~/ssh_root_key root@<ip> '
 9. **ninja / ccache paths:** CMake may cache `/usr/bin/ninja` and generate `launch-*` with `/usr/bin/ccache` while only `$HOME/.local/bin/{ninja,ccache}` exist; ccache there is a passthrough shim (**VERIFIED**).
 10. **Victor rsync wipes cloudless:** full victor hot-deploy deletes `/anki/.../cloudless` and bridge extras — follow with `vic-cloudless/deploy.sh` (**VERIFIED** 2026-08-08). Prefer §8.1 binary scp when only engine/anim changed to **avoid** the wipe and the slow ~70 MB restore.
 11. **Slow deploy anti-pattern:** running full victor + cloudless for a webroot typo or single `.so` change wastes minutes; use §8.0 table (**VERIFIED** lesson).
+12. **Failed build leaves the old binary:** `victor_build_release.sh` exit 1 does not replace `bin/vic-anim`. Check mtime and, for the face overlay, `strings bin/vic-anim | grep face-fx-overlay` (**VERIFIED** 2026-12-20).
+13. **`ImageRGB565` has no `IsAllocated()`:** it inherits `Array2d`. Use `IsEmpty()` before `Allocate` (**VERIFIED** compile error in `animationStreamer.cpp`, 2026-12-20).
+14. **`make vic-cloud` uses whatever `go` is on `PATH`:** this machine defaults to Go 1.26. Prepend `$HOME/.anki/go/dist/1.24.4/go/bin` and confirm `strings build/vic-cloud | grep -m1 go1.24.4` (**VERIFIED** 2026-12-20). Go 1.26 ARM `vic-cloud` has segfaulted on robot start (**VERIFIED** 2026-12-18).
 
 ---
 
@@ -638,3 +643,4 @@ ssh -i ~/ssh_root_key root@<ip> '
 7. On WSL without Docker → bare-metal victor scripts + fix ninja/ccache paths (§3).  
 8. Do not claim a command works if marked **UNVERIFIED**.  
 9. After code changes, follow `docs/GIT_SUBMODULE_WORKFLOW.md` for commit/push order.
+10. After a build, check the binary mtime. A failed build can leave yesterday’s `vic-anim` or a Go 1.26 `vic-cloud` in place (§9.12–14).

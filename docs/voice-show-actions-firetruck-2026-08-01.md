@@ -144,16 +144,18 @@ Build + deploy `vic-cloud`.
 
 ### 6) Hướng dẫn web `:8080` (**bắt buộc**)
 
-Tab **Lệnh thoại (Voice)** trên wired UI phải liệt kê phrase mới — user đọc từ đây, không chỉ từ repo docs.
+User đọc lệnh trên web, **không** chỉ từ repo docs. Checklist đầy đủ (news + Lệnh thoại AI/Vosk): [`EMO_TO_VECTOR_PORTING_PLAYBOOK.md`](EMO_TO_VECTOR_PORTING_PLAYBOOK.md) §5.
 
 | Việc | Path |
 |------|------|
-| Thêm phrase Xiaozhi + Vosk | `anki/wired/webroot/index.html` — section `#voice` (`voice-mode-xz` và `voice-mode-vosk`) |
+| **✨ Tính năng mới** | `index.html` `#news` — news-card ngày mới + `i18n.js` |
+| Phrase Xiaozhi + Vosk | `index.html` `#voice` (`voice-mode-xz` và `voice-mode-vosk`) + `i18n.js` |
 | Deploy UI | copy `webroot/` → `/etc/wired/webroot` (hoặc OTA wired) rồi soft-refresh trình duyệt |
 
-Mẫu Firetruck: nhóm **🚒 Show ngắn** / **Short shows** + dòng trong mục chào / chat ngắn.
+Mẫu Firetruck: nhóm **🚒 Show ngắn** / **Short shows** + dòng trong misc.  
+Mẫu Hands Up: thêm cả news-card “Giơ tay lên”.
 
-**Mỗi lần thêm show-action mới → cập nhật `index.html` cùng commit** (đừng chỉ sửa MD repo).
+**Mỗi lần thêm show-action mới → cập nhật `index.html` + `i18n.js` cùng commit** (đừng chỉ sửa MD repo).
 
 ### 7) Deploy / test
 

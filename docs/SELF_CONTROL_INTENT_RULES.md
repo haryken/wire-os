@@ -4,6 +4,12 @@ Tài liệu này dùng khi thêm một self-control mới mà robot phải chạ
 
 Self-control mới phải đi cùng luồng với các self-control hiện có, lấy bắn pháo hoa làm mẫu. Áp dụng cho Xiaozhi và cho các backend OpenAI, Gemini dùng chung `ToolDefs`.
 
+**Quy trình làm + mẫu loại nhiều pha (né đạn / giơ tay):** xem [`ACTION_SELF_CONTROL_PLAYBOOK.md`](ACTION_SELF_CONTROL_PLAYBOOK.md).
+
+**Copy asset EMO (giữ audio, hybrid mắt OLED, cập nhật `:8080` news + Lệnh thoại):** [`EMO_TO_VECTOR_PORTING_PLAYBOOK.md`](EMO_TO_VECTOR_PORTING_PLAYBOOK.md).
+
+**Intent hành động có mắt:** mắt vẽ bằng code (ProceduralFace live, đúng màu đang cài). FX tách riêng rồi ghép lên mắt. Lớp FX bỏ fill mắt, bóng mắt, và viền sáng của mắt cũ. Không bake mắt vào PNG full-face. Preview trước khi ship bằng GIF 3 cột mắt | FX | ghép, cùng GIF từng lớp. Trên robot, `vic-anim` giữ ProceduralFace và overlay FX khi có `/run/vic-cloud/face-fx-overlay`. Chi tiết: [`EYE_FX_SPLIT_PREVIEW.md`](EYE_FX_SPLIT_PREVIEW.md) mục 10.
+
 ## Câu hỏi chỉ lấy thông tin thì AI đọc
 
 Một số tool chỉ lấy dữ liệu rồi trả về cho model. Chúng không gắn với intent, nên AI đọc kết quả. Giọng đó là giọng AI, đi theo mức âm lượng thoại (`tts_rx_mode`, `tts_rx_gain`, `tts_gain_pct`).
@@ -63,6 +69,7 @@ Khi chế độ nói xong mới làm đang bật, câu mô tả phải phát h�
 Âm thanh của intent là âm thanh hệ thống: hiệu ứng, animation, và giọng đọc do engine tạo. Các âm này phải to nhỏ theo `master_volume`, giống các self-control khác.
 
 - `master_volume` từ 0 đến 5 tương ứng mức RX `0`, `52`, `62`, `72`, `78`, `84`.
+- Clip intent phát qua ALSA MultiMedia2 không đi qua Wwise `Robot_Vic_Volume`. Ngoài mức RX, PCM phải nhân thêm đường cong đó so với mức High: Low −19 dB, MediumLow −14, Medium −8, MediumHigh −3, High +3. Mute thì không phát. Log kiểm tra: `[HandsUp] SFX master_volume=… scale=…`.
 - Giọng AI dùng mức loa thoại riêng (`tts_rx_mode`, `tts_rx_gain`, `tts_gain_pct`). Mức này chỉ dành cho lúc AI đang nói.
 - Trước khi intent bắt đầu phát âm thanh hệ thống, trả loa về mức hệ thống bằng `alsaRestoreSystemRX()`.
 - Trong lúc intent đang phát, không mở lại mức loa thoại. Mức thoại làm âm thanh hệ thống to lên dù âm lượng hệ thống đang nhỏ.
@@ -103,7 +110,11 @@ Hành vi mở và đóng mic của self-control mới phải giống các self-c
 
 ## 5. Lời AI trong lúc hành động
 
-- Khi chế độ làm ngay đang bật, không phát câu mô tả của AI.
+- Khi chế độ làm ngay đang bật, không phát câu mô tả của hành động. Chỉ giữ audio trong lúc `tools/call` của lượt đó còn đang chạy. Tool không trả intent, hoặc lượt không gọi tool, thì phát ngay khi audio tới. Tool trả intent thì bỏ phần đã giữ và cắt loa. Không giữ cả câu chat hay self-control chỉ lấy thông tin cho đến hết TTS.
+- Xiaozhi vẫn có thể gửi một đoạn TTS trước khi `tools/call` bắt đầu. Đoạn đó được phát như hội thoại thường. Khi tool hành động khớp, loa bị cắt. Không được giữ mọi lượt nói chỉ để chờ xem có tool hay không.
+- Clip âm thanh của intent không phát bằng hàng đợi TTS. Hàng đợi thoại chỉ giữ khoảng 1.5 giây và bỏ phần đầu, nên clip dài bị mất đoạn đầu và nghe thành tiếng khác.
+- Lượt thoại đã kết thúc không được đóng loa nếu intent vừa mở một lượt phát mới.
+- Lượt `xong hành động` phải nói hết câu. Nếu model gọi tool dừng trong lượt đó, không hủy loa và không mở mic trước khi câu kết thúc.
 - Khi hành động tự có âm thanh hoặc giọng đọc của engine, không thêm câu AI vào giữa lúc intent đang chạy.
 - Nếu “Sau self-control” đang bật, phần AI cần nói được để sang lượt `xong hành động`. Lượt đó chỉ nhận đúng cụm `xong hành động`.
 - Nếu “Sau self-control” đang tắt, hành động kết thúc thì dừng, mic vẫn đóng cho đến lần đánh thức tiếp theo.
