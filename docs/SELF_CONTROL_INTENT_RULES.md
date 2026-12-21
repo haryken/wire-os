@@ -69,7 +69,7 @@ Khi chế độ nói xong mới làm đang bật, câu mô tả phải phát h�
 Âm thanh của intent là âm thanh hệ thống: hiệu ứng, animation, và giọng đọc do engine tạo. Các âm này phải to nhỏ theo `master_volume`, giống các self-control khác.
 
 - `master_volume` từ 0 đến 5 tương ứng mức RX `0`, `52`, `62`, `72`, `78`, `84`.
-- Clip intent phát qua ALSA MultiMedia2 không đi qua Wwise `Robot_Vic_Volume`. Ngoài mức RX, PCM phải nhân thêm đường cong đó so với mức High: Low −19 dB, MediumLow −14, Medium −8, MediumHigh −3, High +3. Mute thì không phát. Log kiểm tra: `[HandsUp] SFX master_volume=… scale=…`.
+- Clip intent phát qua ALSA MultiMedia2 không đi qua Wwise `Robot_Vic_Volume`. Ngoài mức RX, PCM phải nhân thêm đường cong đó so với mức High: Low −19 dB, MediumLow −14, Medium −8, MediumHigh −3, High +3. Mute thì không phát. Log kiểm tra: `[HandsUp] SFX master_volume=… scale=…`. Nhạc lân dùng cùng đường cong trong `vic-anim`, log `LionDance.AudioStart` với `master_volume` và `scale`.
 - Giọng AI dùng mức loa thoại riêng (`tts_rx_mode`, `tts_rx_gain`, `tts_gain_pct`). Mức này chỉ dành cho lúc AI đang nói.
 - Trước khi intent bắt đầu phát âm thanh hệ thống, trả loa về mức hệ thống bằng `alsaRestoreSystemRX()`.
 - Trong lúc intent đang phát, không mở lại mức loa thoại. Mức thoại làm âm thanh hệ thống to lên dù âm lượng hệ thống đang nhỏ.
@@ -108,6 +108,20 @@ Khi tắt:
 
 Hành vi mở và đóng mic của self-control mới phải giống các self-control khác trong cùng một lựa chọn “Sau self-control” và cùng chế độ nghe.
 
+## 4.1 Animation và âm thanh phải cùng nhau
+
+Mọi self-control gắn với intent đều theo quy tắc này, gồm intent thêm sau này.
+
+- Animation, mặt, thân, và âm thanh của cùng một intent bắt đầu cùng lúc và kết thúc cùng lúc.
+- Khi hoạt cảnh dừng, bị cắt, hoặc bị hoạt cảnh khác thay, âm thanh của intent đó phải dừng ngay.
+- Khi âm thanh của intent hết, hoạt cảnh cũng kết thúc.
+- Không để nhạc hoặc SFX chạy tiếp sau khi mặt hoặc thân đã đổi.
+- Hát, pháo hoa, và xe cứu hỏa là mẫu: tiếng nằm trong cùng hoạt cảnh với chuyển động. Intent mới phải giữ cùng một vòng đời như vậy.
+
+Múa lân cũng phải theo quy tắc này. `vic-anim` chuẩn bị PCM lúc `anim_voice_lion_dance_01` được init, mở loa cùng frame mặt đầu, và dừng nhạc đó khi animation hết hoặc bị cắt. Cloud không phát bài lân trên một luồng riêng. Nhạc lân được nhân gain phát `6.0`, qua limiter, rồi vẫn theo `master_volume`. Mặt lân giữ màu gốc của clip, không tô theo hue mắt.
+
+Intent sau này nếu tiếng chưa có trong bank Wwise, vẫn phải gắn tiếng vào vòng đời animation như vậy. Không để cloud phát clip dài tách khỏi mặt và thân.
+
 ## 5. Lời AI trong lúc hành động
 
 - Khi chế độ làm ngay đang bật, không phát câu mô tả của hành động. Chỉ giữ audio trong lúc `tools/call` của lượt đó còn đang chạy. Tool không trả intent, hoặc lượt không gọi tool, thì phát ngay khi audio tới. Tool trả intent thì bỏ phần đã giữ và cắt loa. Không giữ cả câu chat hay self-control chỉ lấy thông tin cho đến hết TTS.
@@ -132,6 +146,16 @@ Nếu self-control có công tắc riêng trên trang `:8080`:
 
 Blackjack đóng phiên Xiaozhi sau khi xác nhận, để phần nghe tại chỗ dùng được. Self-control mới chỉ được khác luồng mic khi có yêu cầu riêng như vậy. Phần âm lượng hệ thống vẫn giữ nguyên.
 
+Múa lân vẫn theo mic, âm lượng, immediate, và `xong hành động` như các intent khác. Ngoại lệ chỉ ở mặt: clip nguồn là nguyên mặt con lân, nên show phát sprite full-face 30s. Plan: [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md).
+
+Intent sau này nếu clip cũng là nguyên một mặt, không phải mắt Vector, căn khung giống múa lân:
+
+- Đo hình chính trên mọi frame, rồi scale đều để hình đó nằm trọn trong 184×96.
+- Hình chính cách mọi mép màn ít nhất 1 px. Không cắt mày, mắt, má, hay phần hình đang xem.
+- Cùng một phép scale và vị trí cho mọi frame, kể cả frame mở và frame kết.
+- Preview GIF có viền ngoài để thấy tỷ lệ với màn. Chỉ đưa lên robot sau khi user duyệt GIF đó.
+- Không kéo giãn. Không phóng sát mép rồi cắt hình.
+
 Ảnh chụp và một số trò cần cube có thể chờ câu nói xong rồi mới nhận intent. Việc chờ này không được mở mic giữa hành động, và không được để âm thanh intent chạy ở mức loa thoại.
 
 ## 8. Việc cần kiểm tra trước khi coi là xong
@@ -143,6 +167,7 @@ Blackjack đóng phiên Xiaozhi sau khi xác nhận, để phần nghe tại ch�
 - Thời tiết ở chế độ làm ngay: animation xong và kết quả tool đã gửi thì lượt kết thúc ngay, rồi mới gửi `xong hành động` nếu “Sau self-control” đang bật.
 - Mọi self-control gắn với intent dùng cùng cách kết thúc lượt này, trên Xiaozhi và trên backend đang dùng.
 - Trong lúc intent chạy, không có câu AI chen vào âm thanh hệ thống.
+- Animation và âm thanh của intent bắt đầu cùng lúc và kết thúc cùng lúc. Hoạt cảnh bị cắt hoặc bị thay thì âm thanh của intent đó dừng ngay.
 - Âm lượng hệ thống thấp thì âm thanh intent nhỏ theo. Âm lượng hệ thống cao thì âm thanh intent to theo.
 - “Sau self-control” bật: intent xong thì gửi đúng `xong hành động`, không gửi câu dài. AI nói được, mic mở lại theo chế độ nghe liên tục.
 - “Sau self-control” tắt: intent xong thì dừng, mic đóng cho đến Hey Vector hoặc nút lưng.

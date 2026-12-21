@@ -15,6 +15,7 @@ Decrypt CDN EMO: `out[i] = (in[i] - (213 ^ (i & 170))) & 0xFF` — xem `docs/ass
 |------|-----------|-------------------|
 | **A. Âm thanh** | `.mp3` / decoded WAV | **Giữ nguyên** (decode → PCM 16 kHz mono hoặc Wwise). Không cần “vẽ lại”. |
 | **B. Liên quan mắt / face OLED** | AVI mắt, bang shatter, dodge lean trên mặt | **Hybrid bắt buộc** (mục 2). Không play nguyên frame EMO (mắt cyan EMO bị nướng chung FX). |
+| **B2. Full-face, không phải mắt Vector** | Múa lân: `Chinese_New_Year.avi` là nguyên mặt con lân | Phát sprite 184×96 của clip. Không tách mắt, không hybrid. Giữ màu gốc, không tô theo hue mắt. Scale đều, giữ đủ hình chính, cách mép ít nhất 1 px, cùng một phép cho mọi frame. Preview GIF có viền ngoài trước khi ship. Chi tiết: [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md) mục 3.2. |
 | **C. Hoạt cảnh chung** (thân / lift / turn, không phải lớp mắt) | `.mot` servo EMO, tư thế giơ tay | **Không hybrid mắt**. Map sang anim/behavior Vector (lift, head, body). **Không** gửi `.mot` EMO lên Vector. |
 | **D. Concept / tham khảo** | YouTube crop, SD thumbs | Chỉ docs/preview — không ship lên robot trừ khi đã convert đúng 184×96. |
 
@@ -65,7 +66,8 @@ Quy trình tách FX, chống dính viền mắt cũ, và xuất GIF 3 cột: [`E
 
 - Giữ SFX/nhạc **đã decode** từ EMO khi hợp lệ về bản quyền nội bộ / prototyping WireOS.  
 - Convert robot path: **16 kHz mono s16le** `.pcm` (ALSA / ExternalAudio) **hoặc** Wwise event (kiểu Firetruck).  
-- Đồng bộ với anim: duration clip ≈ duration intent (vd. Hands Up start+stay ~6s với lift ~5s).  
+- Đồng bộ với anim: duration clip ≈ duration intent (vd. Hands Up start+stay ~6s với lift ~5s).
+- Nhạc của intent phải bắt đầu và dừng cùng hoạt cảnh. Nếu tiếng đã có trong bank Wwise, đặt event vào `RobotAudioKeyFrame` của animation, giống hát và Happy New Year. Nếu tiếng còn là PCM, `vic-anim` chuẩn bị clip trước frame đầu, mở loa cùng lúc animation của intent bắt đầu, và dừng clip khi animation đó hết hoặc bị cắt. Múa lân làm theo cách PCM này. Cloud không phát clip dài trên một luồng riêng.
 - Path mẫu: `anki/vic-cloudless/wireos-sfx/<feature>/`.
 
 ---
@@ -137,6 +139,7 @@ Trước khi coi xong feature, mở `:8080` và tự hỏi:
 2. Phân loại A/B/C/D (mục 1)
 3. Audio → PCM/Wwise (giữ giống EMO)
 4. Nếu B: mắt vẽ bằng code + FX overlay 184×96; tách FX sạch viền mắt cũ; preview teal/đỏ và GIF 3 cột; rồi ship bằng cờ overlay ở [`EYE_FX_SPLIT_PREVIEW.md`](EYE_FX_SPLIT_PREVIEW.md) mục 10
+4b. Nếu B2: sprite full-face 184×96. Đo hình chính, scale đều, giữ đủ hình, cách mép ít nhất 1 px, cùng một phép cho mọi frame. Preview GIF có viền ngoài và chờ user duyệt. Nếu chiều cao giới hạn scale, hai bên được để trống hơn 1 px. Không cắt hình để mặt sát mép.
 5. Nếu C: map lift/turn/anim Vector (bỏ .mot EMO)
 6. Intent + MCP + Vosk overlay
 7. :8080 news + Lệnh thoại (AI + Vosk) + i18n
@@ -171,6 +174,7 @@ Sau deploy: services active + (tối thiểu) PlayAnimation / wake→phrase có 
 | [`SELF_CONTROL_INTENT_RULES.md`](SELF_CONTROL_INTENT_RULES.md) | Mic, volume, `xong hành động` |
 | [`voice-show-actions-firetruck-2026-08-01.md`](voice-show-actions-firetruck-2026-08-01.md) | 1 show anim + SFX |
 | [`voice-show-actions-hands-up-2026-12-19.md`](voice-show-actions-hands-up-2026-12-19.md) | Hands Up Phase 1 |
+| [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md) | Múa lân 30s: thân DanceBeat, mặt full-face cách mép 1 px, nhạc PCM theo vòng đời animation |
 | `docs/assets/dodge-gun/code-eyes-preview/` | Preview mắt code + FX tách, GIF 3 cột |
 | `docs/assets/dodge-gun/fixfrompreview/` | Pack hybrid cũ, mắt đã nướng vào PNG |
 | `docs/assets/dodge-gun/emo-gun/` | Pack gun decoded dùng được |

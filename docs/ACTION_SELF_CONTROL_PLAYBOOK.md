@@ -4,7 +4,7 @@ Tài liệu này là **quy trình làm** khi thêm một self-control kiểu “
 
 **Copy từ EMO (audio giữ / mắt hybrid / UI lệnh):** [`EMO_TO_VECTOR_PORTING_PLAYBOOK.md`](EMO_TO_VECTOR_PORTING_PLAYBOOK.md).
 
-Mẫu tham chiếu sẵn có: **pháo hoa** (`self.vector.fireworks` → `intent_seasonal_happynewyear`); **giơ tay** (`hands_up` → `intent_play_hands_up`).
+Mẫu tham chiếu sẵn có: **pháo hoa** (`self.vector.fireworks` → `intent_seasonal_happynewyear`); **giơ tay** (`hands_up` → `intent_play_hands_up`); **múa lân** (`lion_dance` → `intent_play_lion_dance`, [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md)).
 
 ---
 
@@ -27,11 +27,13 @@ Nếu chỉ là A: không áp dụng mục âm lượng hệ thống / detect. N
 3. **`self_control_immediate`** — làm ngay: tắt câu mô tả, kết thúc lượt sớm sau tool/result; nói-xong-mới-làm: phát hết mô tả rồi mới intent.
 4. **Âm thanh hệ thống** — trước/ trong lúc intent: `alsaRestoreSystemRX()` / không kéo mức TTS. Kiểm với `master_volume` thấp.
 5. **Mic đóng lúc intent chạy** — không tự mở giữa animation.
-6. **Chờ đúng tín hiệu hoàn thành** của hành động đó; bỏ qua `silence` và tín hiệu lệch.
-7. **Sau self-control** — nếu bật: đúng chữ `xong hành động` (không nối tên hành động). Nếu tắt: mic đóng đến wake.
-8. **Công tắc `:8080` (nếu có)** — tắt = hội thoại AI thường, không chạy intent.
-9. **Không gắn cờ hoàn thành giọng** cho hành động bấm từ web.
-10. **UI `:8080` bắt buộc** khi có intent/lệnh mới:
+6. **Animation và âm thanh cùng nhau** — mặt, thân, và nhạc/SFX của intent bắt đầu cùng lúc và kết thúc cùng lúc. Hoạt cảnh bị cắt hoặc bị thay thì âm thanh của intent đó dừng ngay. Không để nhạc chạy tiếp sau khi mặt đã đổi. Áp dụng cho mọi intent mới. Hát và Happy New Year làm việc này bằng audio keyframe trong animation. Múa lân làm cùng vòng đời đó trong `vic-anim`: chuẩn bị PCM lúc animation lân được init, mở loa cùng frame mặt đầu, dừng PCM khi animation đó hết hoặc bị cắt. Cloud không phát clip dài tách khỏi animation.
+7. **Mặt full-face** — nếu clip là nguyên một mặt, không phải mắt Vector: scale đều, giữ đủ hình, cách mép 184×96 ít nhất 1 px, cùng một phép cho mọi frame. Preview GIF có viền ngoài và chờ user duyệt trước khi ship.
+8. **Chờ đúng tín hiệu hoàn thành** của hành động đó; bỏ qua `silence` và tín hiệu lệch.
+9. **Sau self-control** — nếu bật: đúng chữ `xong hành động` (không nối tên hành động). Nếu tắt: mic đóng đến wake.
+10. **Công tắc `:8080` (nếu có)** — tắt = hội thoại AI thường, không chạy intent.
+11. **Không gắn cờ hoàn thành giọng** cho hành động bấm từ web.
+12. **UI `:8080` bắt buộc** khi có intent/lệnh mới:
     - Tab **✨ Tính năng mới** — news-card (user biết có gì mới).
     - Tab **Lệnh thoại** — cả panel AI **và** Vosk: ghi rõ **đọc/nói thế nào** (phrase thật).
     - `index.html` + `i18n.js` (vi+en). Không chỉ sửa MD repo.
@@ -190,6 +192,8 @@ Hai nguồn hình:
 1. **ProceduralFace (đa số lúc chơi)** — mắt vẽ bằng code (hình đa giác + mí), **không** phải file PNG từng cảm xúc. Muốn “mắt tức / cười / né” thì chỉnh tham số procedural cùng timeline FX.
 2. **Sprite / overlay FX** — súng, đạn, vòng, vỡ, weather, binary… PNG 184×96 chỉ chứa FX. Sprite sequence full-face kiểu pháo hoa chỉ dùng khi show thay cả mặt, không giữ mắt live.
 
+Khi clip là nguyên một mặt, giống múa lân: đo hình chính trên mọi frame, scale đều cho hình đó nằm trọn trong 184×96, và để hình cách mọi mép ít nhất 1 px. Cùng một phép cho mọi frame. Preview GIF có viền ngoài, rồi mới ship sau khi user duyệt. Không cắt hình để mặt sát mép. Không kéo giãn. Chi tiết số đo của múa lân: [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md) mục 3.2.
+
 FX né đạn (mắt code + overlay):
 
 | Pha | Mắt | Viên đạn |
@@ -268,4 +272,5 @@ Chi tiết log nằm ở `voice-show-actions-hands-up-2026-12-19.md`.
 - Quy tắc mic / volume / resume: [`SELF_CONTROL_INTENT_RULES.md`](SELF_CONTROL_INTENT_RULES.md)
 - Port EMO → Vector (hybrid mắt, audio, UI): [`EMO_TO_VECTOR_PORTING_PLAYBOOK.md`](EMO_TO_VECTOR_PORTING_PLAYBOOK.md)
 - Hands Up Phase 1: [`voice-show-actions-hands-up-2026-12-19.md`](voice-show-actions-hands-up-2026-12-19.md)
+- Múa lân 30s: [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md). Mặt cách mép 1 px và giữ màu gốc, không tô theo hue mắt. Nhạc do `vic-anim` phát và dừng cùng `anim_voice_lion_dance_01`, có gain phát rồi vẫn theo `master_volume`.
 - Git submodule: [`GIT_SUBMODULE_WORKFLOW.md`](GIT_SUBMODULE_WORKFLOW.md)
