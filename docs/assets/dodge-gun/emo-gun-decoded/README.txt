@@ -1,0 +1,3 @@
+15 fps. PNG 000 = 0 ms. Play frame k at k/15 seconds. Black side padding preserves 4:3. GIF loops for preview only.
+WAV PCM16 decoded from MP3. Keep original playback rate. MOT bytes 0..3 = 55 AA 55 AA, 4..10 control, 11..14 possible actuator values, 15 reserved/unknown, 16..17 likely duration in ms (LE), 18 = sum(bytes 4..17) mod 256, 19 = ED. Channel mapping unverified. Do not send EMO packets to Vector.
+Run python decode.py with numpy and original upload/emo-gesture-gun-resources.zip to reproduce decoded files.
