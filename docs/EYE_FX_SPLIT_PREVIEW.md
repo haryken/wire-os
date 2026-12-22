@@ -8,7 +8,8 @@
 Trên robot, mắt do ProceduralFace live vẽ, đúng hue/sat đang cài. Lớp FX chỉ chứa hiệu ứng, rồi overlay lên mắt đó. Preview phải cho thấy đúng ba lớp này trước khi đưa lên firmware.
 
 Playbook port EMO: [`EMO_TO_VECTOR_PORTING_PLAYBOOK.md`](EMO_TO_VECTOR_PORTING_PLAYBOOK.md).  
-Quy trình intent: [`ACTION_SELF_CONTROL_PLAYBOOK.md`](ACTION_SELF_CONTROL_PLAYBOOK.md).
+Quy trình intent: [`ACTION_SELF_CONTROL_PLAYBOOK.md`](ACTION_SELF_CONTROL_PLAYBOOK.md).  
+Lưu ý ghost/viền mắt khi tách FX (Christmas + chung): [`EMO_EYE_FX_EXTRACTION_NOTES.md`](EMO_EYE_FX_EXTRACTION_NOTES.md).
 
 ---
 
@@ -23,6 +24,8 @@ Mỗi frame preview có ba ảnh cùng kích thước OLED, cùng chỉ số fra
 | Ghép | Mắt code, rồi FX đè lên | Đen |
 
 OLED Vector là **184×96**. Mọi PNG của ba lớp phải đúng kích thước này.
+
+Mắt preview và mắt trên robot phải cùng tỷ lệ với mắt gốc lúc robot đứng yên. Mắt danh nghĩa của ProceduralFace chỉ là 43×57. Mặt trung tính `anim_neutraleyes_01` nhân thêm `EyeScaleX` ≈ 1.52 và `EyeScaleY` ≈ 1.15, nên mỗi mắt idle rộng và cao khoảng 65 px. Vẽ preview hoặc ép `EyeScaleX = 1` thì mắt trên GIF và trên robot nhỏ hơn mắt gốc. Pose được kéo vào trong thì giữ khe giữa hai mắt, khoảng 10 px, để mắt to không dính nhau. GIF 3 cột vẽ trên canvas 184×96 rồi phóng đều, không đổi tỷ lệ mắt.
 
 Mắt trên lớp mắt và lớp ghép phải đổi theo màu đang xem. Preview tối thiểu hai màu: teal và đỏ. Mắt đỏ ở lại đỏ khi đạn bay qua.
 
@@ -326,8 +329,11 @@ Tâm danh nghĩa V2, dùng khi đọc pose hoặc khi đối chiếu preview:
 - khoảng cách hai tâm 92
 - mắt trái x = 46, mắt phải x = 138, y = 48
 - mắt danh nghĩa rộng 43, cao 57, bo góc 11
+- mắt gốc lúc idle lấy scale của mặt trung tính: ngang ≈ 1.52, dọc ≈ 1.15, tức khoảng 65×65 px. Đây mới là cỡ mắt phải giữ khi vẽ show.
 
 `ox`/`oy` trong JSON pose là lệch so với tâm danh nghĩa đó. Preview lưu thêm `cx`/`cy` tuyệt đối để vẽ mock. Robot chỉ cần `ox`, `oy`, `squash`, `visible`.
+
+Pose 11 số của Christmas đặt `EyeCenterX/Y` bằng `ox`/`oy`, giữ `EyeScaleX` và `EyeScaleY` của mặt trung tính, rồi nhân chiều cao với squash. Không cộng `ox`/`oy` lên tâm mặt trung tính: mặt đó đã lệch vào trong khoảng 8 px và mắt đã rộng 1.52 lần, cộng thêm thì hai mắt dính nhau. Nếu khe còn dưới 10 px thì đẩy mỗi mắt ra ngoài một nửa phần thiếu.
 
 ### 10.3 `vic-anim` làm gì mỗi lần
 
@@ -606,7 +612,7 @@ Checklist nhìn OLED:
 
 Làm đủ các bước này, theo thứ tự:
 
-1. Tách FX và pose theo mục 1–8. Duyệt GIF 3 cột, teal và đỏ.
+1. Tách FX và pose theo mục 1–8. Vẽ mắt preview đúng cỡ mắt gốc idle, khoảng 65 px, rồi duyệt GIF 3 cột, teal và đỏ.
 2. Xuất pack robot: thư mục PNG FX nền đen, JSON pose cùng số frame. Không bake mắt.
 3. Tái sử dụng cờ `/run/vic-cloud/face-fx-overlay` và file pose 8 số. Tính năng mới không cần thêm message CLAD nếu vẫn phát từng frame RGB565 qua `DisplayFaceImageRGB`.
 4. `vic-cloud` ghi pose trước, tạo cờ sau, xóa cờ khi xong, kể cả khi lỗi giữa clip.

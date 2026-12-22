@@ -1,6 +1,8 @@
 # Voice show-actions — Hands Up (dodge-gun Phase 1)
 
-**Ngày:** 2026-12-19  
+**Ngày:** 2026-12-19, cập nhật audio 2026-12-21  
+**Trạng thái:** đã deploy lên Vector-S8G5 ngày 2026-12-22. `vic-anim` md5 `2a5b2a8ebf7744a88abbdf2881a5cdce`, `vic-cloud` md5 `846274867274fa14032e96360e892dd6` (~14:58 robot): chặn bang giả từ ready SFX (mute 700ms + gate loa/~400ms quiet; backup RMS ≥5200). Trước đó (14:35) preselect + stage dodge trong READY. Makeup `8.0`. Chi tiết: mục **Âm thanh**.
+
 **Mẫu:** giống Firetruck (`docs/voice-show-actions-firetruck-2026-08-01.md`)  
 **Quy tắc port EMO (audio / hybrid mắt / UI):** [`EMO_TO_VECTOR_PORTING_PLAYBOOK.md`](EMO_TO_VECTOR_PORTING_PLAYBOOK.md)  
 **Cloud intent:** `intent_play_hands_up`  
@@ -16,17 +18,19 @@ Phase 2 (2026-12-19) = **await bang** + RNG 50/50 + OLED mắt live + FX overlay
 ```
 Vosk / Xiaozhi “giơ tay lên” → hands_up
         ↓
-intent_play_hands_up + SFX start/stay
+intent_play_hands_up
         ↓
-READY anim (~5s) → IntentDone
+READY anim (~5s) + start/stay do vic-anim mở cùng frame đầu → IntentDone
         ↓
-Phase 2: mic Xiaozhi vẫn đóng. vic-anim nghe spike RMS thụ động.
-        bang ngay sau READY, hoặc timeout 5s vẫn “bắn”
+Phase 2: mic Xiaozhi vẫn đóng. vic-anim nghe spike RMS thụ động và ghi cờ bang.
+        Cloud chỉ đọc cờ đó; không gọi tinymix Restore trước vòng chờ.
+        Trong lúc chờ, cloud đã preload FX và chuẩn bị dodge.pcm.
+        Bang xong → start loa dodge + FX ngay. Timeout 5s vẫn “bắn”.
         đèn WorkingOnIt nháy từ lúc intent tới khi hết bang + FX + hạ tay
         ↓
 RNG 50/50
-  HIT  → dodge.pcm + mắt ProceduralFace live + FX hit, frame 60 bang.pcm và mắt híp
-  MISS → dodge.pcm + mắt ProceduralFace live né + FX miss + “Haha, you miss!”
+  HIT  → dodge.pcm cùng frame FX đầu, frame 60 bang.pcm cùng frame vỡ + mắt ProceduralFace live
+  MISS → dodge.pcm cùng frame FX đầu + mắt ProceduralFace live né + “Haha, you miss!”
         ↓
 detect “xong hành động” (nếu self_control_resume)
 ```
@@ -41,9 +45,9 @@ detect “xong hành động” (nếu self_control_resume)
 | Nói chuyện | ~1500–4000 |
 | **Bang / vỗ / “bằng” gần mic** | spike ngắn **≥ 2400** trên PCM đã xử lý của `vic-anim` |
 
-`vic-anim` đo RMS từng chunk 10ms khi còn `/run/vic-cloud/dodge-gun-await-bang`. Ngưỡng cố định **2400**, **1 chunk** là đủ. Hai chunk từng bỏ lỡ một tiếng “bằng” ngắn: lần 16:27 max trong lúc chờ là 2782 nhưng file bang không được ghi, cloud hết 5s rồi mới chạy hiệu ứng. Không dùng `floor×6` và không nâng lên 5200 khi loa đang phát. Trên .45 ngày 2026-12-19, clip bang làm mic đã xử lý lên khoảng 3700–4100, nhưng `floor×6` leo tới **6057**, nên spike không được tính và lần chờ nào cũng hết 10s với `peak=0`.
+`vic-anim` đo RMS từng chunk 10ms khi còn `/run/vic-cloud/dodge-gun-await-bang`. Ngưỡng cố định **2400**, **1 chunk** là đủ. Hai chunk từng bỏ lỡ một tiếng “bằng” ngắn: lần 16:27 max trong lúc chờ là 2782 nhưng file bang không được ghi, cloud hết 5s rồi mới chạy hiệu ứng. Không dùng `floor×6`. Trên .45 ngày 2026-12-19, clip bang làm mic đã xử lý lên khoảng 3700–4100, nhưng `floor×6` leo tới **6057**, nên spike không được tính và lần chờ nào cũng hết 10s với `peak=0`.
 
-180ms đầu sau READY bỏ spike motor. Hết 5s → vẫn RNG như đã bắn. `vic-cloud` ghi lại cờ await trong lúc chờ, và log `animMax=` lấy từ `/run/vic-cloud/dodge-gun-rms`. Kênh log `Microphones` bị tắt trên robot, nên lúc thấy bang `vic-anim` ghi `PRINT_NAMED_WARNING` `MicDataProcessor.DodgeGunBang`.
+**Bug 2026-12-22:** ready SFX (makeup 8) bleed vào mic ≥ 2400 ngay sau READY → cloud tưởng đã “bằng” và chạy FX/SFX lần nữa dù user chưa nói. Fix: `vic-anim` **không** ghi bang khi loa đang phát + ~400ms sau khi loa tắt; `vic-cloud` mute **700ms** / khi còn hands-up PCM, và backup RMS chỉ chấp nhận ≥ **5200** (không còn dùng 2400 cho backup). Hết 5s → vẫn RNG như đã bắn. Log `animMax=` từ `/run/vic-cloud/dodge-gun-rms` (`gated=` / `quiet=`). Bang thật: `PRINT_NAMED_WARNING` `MicDataProcessor.DodgeGunBang`.
 
 Đèn lưng: `WorkingOnIt` là hiệu ứng nháy của intent. Engine tắt nó khi anim READY xong, trong khi vòng né đạn còn chờ bang, chạy FX, rồi hạ tay. `vic-anim` giữ `WorkingOnIt` khi còn `/run/vic-cloud/hands-up-round`, và tắt khi cờ đó mất lúc `hands_up_complete`.
 
@@ -127,7 +131,48 @@ Nói thường thường **không** đủ; cần **vỗ tay / đập bàn / “b
 | `hands_up_bang.pcm` | `gesture_gun_000.wav` (Phase 2) |
 | `hands_up_dodge.pcm` | `gesture_gun_dodge1_000.wav` (Phase 2) |
 
-Search dirs trong `hands_up_sfx.go`: `cloudless/sfx/hands_up` (ưu tiên), `wireos-sfx/hands_up`, …
+`vic-anim` đọc PCM từ `cloudless/sfx/hands_up` (ưu tiên), rồi `wireos-sfx/hands_up`. Cloud không phát các file này trên ALSA.
+
+## Âm thanh — cơ chế và độ lớn
+
+Code: `anki/victor/animProcess/src/cozmoAnim/animation/handsUpAudio.cpp` + cloud `hands_up_sfx.go` / `dodge_gun.go`.
+
+### Ai phát tiếng
+
+| Clip | Ai chuẩn bị / phát | Khớp với |
+|------|--------------------|----------|
+| `hands_up_start` + `hands_up_stay` | `vic-anim` lúc init / start `anim_voice_hands_up_01` | Frame đầu animation giơ tay |
+| `hands_up_dodge` | `vic-anim` theo request từ cloud; cloud chỉ ghi `/run/vic-cloud/hands-up-audio-req` | Frame FX đầu |
+| `hands_up_bang` | cùng đường request | Frame vỡ (hit, frame 60) |
+
+Cloud **không** `StreamStart` / ALSA phát các clip trên. Cloud chỉ đánh dấu round, đọc cờ bang từ anim, RNG hit/miss, gửi FX OLED, và xin `vic-anim` prepare/start/stop clip.
+
+### Đồng bộ hình–tiếng (giống múa lân)
+
+- Scale PCM, trả RX, ghi file phát lúc **prepare**, trước frame đầu.
+- Frame / animation chỉ chạy sau khi `xiaozhi-play` đã chạy (`HandsUp.AudioStart`).
+- Animation hoặc FX hết / bị cắt → `HandsUp.AudioStop`, clip dừng.
+- Clip ready ghép dài 6s, animation dài 5s → phần cuối stay cắt cùng animation.
+
+### Bang → FX phải nhanh
+
+Lần đo 14:24: anim ghi bang `14:24:30.181`, FX + loa dodge `14:24:31.932` → trễ **~1.75s**. Không phải RNG. Cloud còn chờ `prepare` dodge (scale + tinymix) mới xong sau READY.
+
+Cách làm lại:
+
+- Lúc intent start: **chọn sẵn** hit/miss (`preselected hit=`), preload FX, sau ~1.2s **chuẩn bị** `hands_up_dodge.pcm` lên `hands_up_next.pcm` trong lúc READY còn phát.
+- `StopHandsUpReadyAudio` **giữ** file dodge đã stage, không xóa cùng clip ready.
+- Bang xong: dùng hit/miss đã chọn, `kick` loa dodge **không chờ**, gửi FX ngay. Log `FX start kind=… after …ms`.
+- `vic-anim` nghe mic, ghi `/run/vic-cloud/dodge-gun-bang` khi RMS ≥ 2400. Cloud chỉ đọc cờ; không Restore tinymix trước vòng chờ.
+
+### Độ lớn — cùng mức múa lân
+
+Tiếng giơ tay / né đạn và tiếng múa lân dùng **cùng** gain phát, chỉnh một lần cho cả hai.
+
+- Nhân gain phát **`makeup=8.0`** (đã nâng từ 6.0), rồi qua limiter (ceiling 0.95×32767, release 0.08), rồi vẫn nhân đường cong `master_volume` (Low −19 dB … High 1.0). Mute thì không phát.
+- Log: `HandsUp.AudioReady` / `LionDance.AudioStart` với `master_volume=… scale=… makeup=8.00`.
+- Medium `scale=0.282` × makeup 8.0 ≈ mức Medium cao hơn file gốc khoảng 7 dB. `kHandsUpMakeupGain` và `kLionMakeupGain` phải giữ bằng nhau.
+- Không dùng `tts_gain_pct` / mức loa thoại.
 
 ## Vì sao lần deploy .45 “lâu”
 

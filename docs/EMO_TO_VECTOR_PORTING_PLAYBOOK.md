@@ -29,7 +29,7 @@ OLED Vector: **184×96** (Xray / một số build **160×80**). Mọi PNG/GIF/sp
 
 Khi intent hành động đụng OLED / mắt Vector:
 
-1. **Mắt vẽ bằng code** trên robot bằng ProceduralFace live (hue/sat hiện tại, glow, mí, chớp).
+1. **Mắt vẽ bằng code** trên robot bằng ProceduralFace live (hue/sat hiện tại, glow, mí, chớp). Cỡ mắt bằng mắt gốc lúc idle, khoảng 65 px, không để ở mắt danh nghĩa 43×57.
 2. **FX tách riêng** (súng, đạn, vệt đạn, vòng, vỡ, pulse). Bỏ fill mắt EMO, bỏ luôn bóng mắt và viền sáng của mắt cũ. Chi tiết tách: [`EYE_FX_SPLIT_PREVIEW.md`](EYE_FX_SPLIT_PREVIEW.md).
 3. **Ghép** FX lên mắt live. Mắt né / đổi dáng thì đẩy tham số ProceduralFace cùng timeline với FX.
 4. **Cấm** bake mắt vào PNG rồi `DisplayFaceImageRGB` đè cả mặt. Pack teal sẵn sẽ làm mắt đỏ thành mắt xanh khi chạy FX, và dễ chớp giữa mắt live với frame bake.
@@ -59,6 +59,7 @@ Quy trình tách FX, chống dính viền mắt cũ, và xuất GIF 3 cột: [`E
 3. Mock mắt vẽ bằng code + FX overlay, teal **và** đỏ, trước khi ship. Xuất GIF 3 cột mắt | FX | ghép.  
 4. Duyệt cột FX trên các frame hiệu ứng vừa tách khỏi mắt. Cột giữa chỉ còn hiệu ứng.  
 5. Trên robot: ProceduralFace live + overlay FX. `vic-cloud` bật `/run/vic-cloud/face-fx-overlay`, gửi PNG FX và pose từng frame. `vic-anim` vẽ mắt live rồi dán pixel FX khác 0. Không thay cả face bằng AVI EMO full hoặc PNG bake mắt. Giao thức, pack, build cả hai binary: [`EYE_FX_SPLIT_PREVIEW.md`](EYE_FX_SPLIT_PREVIEW.md) mục 10.
+6. Christmas: FX **vẽ lại** (không tách JPEG). Pose 11 số, thêm `r g b` để mắt đổi màu theo clip. Cách làm từng frame: [`voice-show-actions-christmas-song-2026-12-22.md`](voice-show-actions-christmas-song-2026-12-22.md) mục 4.
 
 ---
 
@@ -66,8 +67,9 @@ Quy trình tách FX, chống dính viền mắt cũ, và xuất GIF 3 cột: [`E
 
 - Giữ SFX/nhạc **đã decode** từ EMO khi hợp lệ về bản quyền nội bộ / prototyping WireOS.  
 - Convert robot path: **16 kHz mono s16le** `.pcm` (ALSA / ExternalAudio) **hoặc** Wwise event (kiểu Firetruck).  
-- Đồng bộ với anim: duration clip ≈ duration intent (vd. Hands Up start+stay ~6s với lift ~5s).
-- Nhạc của intent phải bắt đầu và dừng cùng hoạt cảnh. Nếu tiếng đã có trong bank Wwise, đặt event vào `RobotAudioKeyFrame` của animation, giống hát và Happy New Year. Nếu tiếng còn là PCM, `vic-anim` chuẩn bị clip trước frame đầu, mở loa cùng lúc animation của intent bắt đầu, và dừng clip khi animation đó hết hoặc bị cắt. Múa lân làm theo cách PCM này. Cloud không phát clip dài trên một luồng riêng.
+- Đồng bộ với anim: duration clip ≈ duration intent (vd. Hands Up start+stay ~6s với lift ~5s). Animation hết thì clip của animation đó dừng, kể cả khi file còn dài hơn.
+- Nhạc của intent phải bắt đầu và dừng cùng hoạt cảnh. Nếu tiếng đã có trong bank Wwise, đặt event vào `RobotAudioKeyFrame` của animation, giống hát và Happy New Year. Nếu tiếng còn là PCM, `vic-anim` chuẩn bị clip trước frame đầu, mở loa cùng lúc animation của intent bắt đầu, và dừng clip khi animation đó hết hoặc bị cắt. Múa lân và giơ tay / né đạn làm theo cách PCM này. Cloud không phát clip dài trên một luồng riêng.
+- Clip PCM show (lân, giơ tay / né đạn) dùng cùng gain phát **`makeup=8.0`** + limiter rồi × `master_volume`. Hai show giữ một số makeup. Intent sau cùng kiểu giữ cùng mức trừ khi đo lại và user chốt khác.
 - Path mẫu: `anki/vic-cloudless/wireos-sfx/<feature>/`.
 
 ---

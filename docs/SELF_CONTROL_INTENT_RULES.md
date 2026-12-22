@@ -8,7 +8,7 @@ Self-control mới phải đi cùng luồng với các self-control hiện có, 
 
 **Copy asset EMO (giữ audio, hybrid mắt OLED, cập nhật `:8080` news + Lệnh thoại):** [`EMO_TO_VECTOR_PORTING_PLAYBOOK.md`](EMO_TO_VECTOR_PORTING_PLAYBOOK.md).
 
-**Intent hành động có mắt:** mắt vẽ bằng code (ProceduralFace live, đúng màu đang cài). FX tách riêng rồi ghép lên mắt. Lớp FX bỏ fill mắt, bóng mắt, và viền sáng của mắt cũ. Không bake mắt vào PNG full-face. Preview trước khi ship bằng GIF 3 cột mắt | FX | ghép, cùng GIF từng lớp. Trên robot, `vic-anim` giữ ProceduralFace và overlay FX khi có `/run/vic-cloud/face-fx-overlay`. Chi tiết: [`EYE_FX_SPLIT_PREVIEW.md`](EYE_FX_SPLIT_PREVIEW.md) mục 10.
+**Intent hành động có mắt:** mắt vẽ bằng code (ProceduralFace live, đúng màu đang cài, đúng cỡ mắt gốc idle khoảng 65 px). FX tách riêng rồi ghép lên mắt. Lớp FX bỏ fill mắt, bóng mắt, và viền sáng của mắt cũ. Không bake mắt vào PNG full-face. Preview trước khi ship bằng GIF 3 cột mắt | FX | ghép, cùng GIF từng lớp. Trên robot, `vic-anim` giữ ProceduralFace và overlay FX khi có `/run/vic-cloud/face-fx-overlay`. Chi tiết: [`EYE_FX_SPLIT_PREVIEW.md`](EYE_FX_SPLIT_PREVIEW.md) mục 10.
 
 ## Câu hỏi chỉ lấy thông tin thì AI đọc
 
@@ -69,7 +69,8 @@ Khi chế độ nói xong mới làm đang bật, câu mô tả phải phát h�
 Âm thanh của intent là âm thanh hệ thống: hiệu ứng, animation, và giọng đọc do engine tạo. Các âm này phải to nhỏ theo `master_volume`, giống các self-control khác.
 
 - `master_volume` từ 0 đến 5 tương ứng mức RX `0`, `52`, `62`, `72`, `78`, `84`.
-- Clip intent phát qua ALSA MultiMedia2 không đi qua Wwise `Robot_Vic_Volume`. Ngoài mức RX, PCM phải nhân thêm đường cong đó so với mức High: Low −19 dB, MediumLow −14, Medium −8, MediumHigh −3, High +3. Mute thì không phát. Log kiểm tra: `[HandsUp] SFX master_volume=… scale=…`. Nhạc lân dùng cùng đường cong trong `vic-anim`, log `LionDance.AudioStart` với `master_volume` và `scale`.
+- Clip intent phát qua ALSA MultiMedia2 không đi qua Wwise `Robot_Vic_Volume`. Ngoài mức RX, PCM phải nhân thêm đường cong đó so với mức High: Low −19 dB, MediumLow −14, Medium −8, MediumHigh −3, High +3. Mute thì không phát.
+- Nhạc lân và SFX giơ tay / né đạn cùng trong `vic-anim`: gain phát **`makeup=8.0`** + limiter, rồi × `scale` theo `master_volume`. Hai show giữ cùng số makeup. Log `LionDance.AudioStart` / `HandsUp.AudioReady` với `master_volume`, `scale`, `makeup`.
 - Giọng AI dùng mức loa thoại riêng (`tts_rx_mode`, `tts_rx_gain`, `tts_gain_pct`). Mức này chỉ dành cho lúc AI đang nói.
 - Trước khi intent bắt đầu phát âm thanh hệ thống, trả loa về mức hệ thống bằng `alsaRestoreSystemRX()`.
 - Trong lúc intent đang phát, không mở lại mức loa thoại. Mức thoại làm âm thanh hệ thống to lên dù âm lượng hệ thống đang nhỏ.
@@ -118,7 +119,9 @@ Mọi self-control gắn với intent đều theo quy tắc này, gồm intent t
 - Không để nhạc hoặc SFX chạy tiếp sau khi mặt hoặc thân đã đổi.
 - Hát, pháo hoa, và xe cứu hỏa là mẫu: tiếng nằm trong cùng hoạt cảnh với chuyển động. Intent mới phải giữ cùng một vòng đời như vậy.
 
-Múa lân cũng phải theo quy tắc này. `vic-anim` chuẩn bị PCM lúc `anim_voice_lion_dance_01` được init, mở loa cùng frame mặt đầu, và dừng nhạc đó khi animation hết hoặc bị cắt. Cloud không phát bài lân trên một luồng riêng. Nhạc lân được nhân gain phát `6.0`, qua limiter, rồi vẫn theo `master_volume`. Mặt lân giữ màu gốc của clip, không tô theo hue mắt.
+Múa lân cũng phải theo quy tắc này. `vic-anim` chuẩn bị PCM lúc `anim_voice_lion_dance_01` được init, mở loa cùng frame mặt đầu, và dừng nhạc đó khi animation hết hoặc bị cắt. Cloud không phát bài lân trên một luồng riêng. Nhạc lân được nhân gain phát `8.0`, qua limiter, rồi vẫn theo `master_volume`. Mặt lân giữ màu gốc của clip, không tô theo hue mắt.
+
+Giơ tay / né đạn dùng cùng cơ chế phát PCM. `vic-anim` chuẩn bị start/stay lúc `anim_voice_hands_up_01` được init, mở loa cùng frame đầu, và dừng clip đó khi animation hết hoặc bị cắt. Frame FX đầu chờ `hands_up_dodge.pcm` chạy loa. Frame vỡ chờ `hands_up_bang.pcm` chạy loa. Cloud không phát các clip này trên ALSA. Bang do `vic-anim` nghe và ghi cờ; cloud chỉ đọc cờ rồi chạy FX, không chặn tinymix trước vòng chờ, và chuẩn bị dodge sẵn lúc await. Gain phát cùng `makeup=8.0` như múa lân.
 
 Intent sau này nếu tiếng chưa có trong bank Wwise, vẫn phải gắn tiếng vào vòng đời animation như vậy. Không để cloud phát clip dài tách khỏi mặt và thân.
 
@@ -147,6 +150,8 @@ Nếu self-control có công tắc riêng trên trang `:8080`:
 Blackjack đóng phiên Xiaozhi sau khi xác nhận, để phần nghe tại chỗ dùng được. Self-control mới chỉ được khác luồng mic khi có yêu cầu riêng như vậy. Phần âm lượng hệ thống vẫn giữ nguyên.
 
 Múa lân vẫn theo mic, âm lượng, immediate, và `xong hành động` như các intent khác. Ngoại lệ chỉ ở mặt: clip nguồn là nguyên mặt con lân, nên show phát sprite full-face 30s. Plan: [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md).
+
+Merry Christmas cũng theo cùng mic / volume / resume. Mặt là hybrid: ProceduralFace live + overlay FX. Pose file thêm `r g b` để mắt đổi màu theo clip; hết show trả hue cũ. Plan + bảng từng frame: [`voice-show-actions-christmas-song-2026-12-22.md`](voice-show-actions-christmas-song-2026-12-22.md).
 
 Intent sau này nếu clip cũng là nguyên một mặt, không phải mắt Vector, căn khung giống múa lân:
 

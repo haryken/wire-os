@@ -1,7 +1,7 @@
 # Voice show: múa lân (Chinese New Year lion dance)
 
 **Ngày:** 2026-12-20, cập nhật 2026-12-21  
-**Trạng thái:** đã deploy `vic-anim` lên Vector-S8G5 ngày 2026-12-21, lúc 03:57:51 giờ robot. Mặt lân không còn bị `renderInEyeHue` tô theo màu mắt. Nhạc lân dùng gain phát `6.0` kèm limiter. PCM được chuẩn bị lúc init animation, loa mở cùng frame mặt đầu.
+**Trạng thái:** đã deploy `vic-anim` lên Vector-S8G5 ngày 2026-12-21. Mặt lân không còn bị `renderInEyeHue` tô theo màu mắt. Nhạc lân và hands-up dùng cùng gain phát `8.0` kèm limiter. PCM được chuẩn bị lúc init animation, loa mở cùng frame mặt đầu.
 **Loại self-control:** B — một intent rồi xong, giống pháo hoa / xe cứu hỏa / giơ tay.  
 **Quy tắc chung:** [`ACTION_SELF_CONTROL_PLAYBOOK.md`](ACTION_SELF_CONTROL_PLAYBOOK.md), [`SELF_CONTROL_INTENT_RULES.md`](SELF_CONTROL_INTENT_RULES.md), [`EMO_TO_VECTOR_PORTING_PLAYBOOK.md`](EMO_TO_VECTOR_PORTING_PLAYBOOK.md), [`voice-show-actions-firetruck-2026-08-01.md`](voice-show-actions-firetruck-2026-08-01.md).
 
@@ -159,7 +159,7 @@ Thứ tự này cố định để mỗi lần múa lân giống nhau. Lệnh nh
 - Cloud không tự phát PCM nữa. Cloud chỉ giữ mic đóng trong lúc show lân, rồi chờ animation xong mới gửi `xong hành động`.
 - Phát bằng `/anki/bin/xiaozhi-play` trên MultiMedia2, không đưa vào hàng đợi TTS.
 - File PCM giữ đúng mức decode của MP3: 960000 byte, đỉnh −2.6 dBFS, RMS −14.1 dBFS.
-- Trước khi phát: trả RX về `master_volume`, bật MultiMedia2. Nhân PCM với gain phát `6.0`, rồi nhân tiếp đường cong volume của SFX intent. Medium có `scale=0.282`, nên gain `6.0` đưa mức Medium cao hơn file gốc khoảng 4 dB. Limiter giữ đỉnh dưới khoảng −0.4 dBFS. Mute thì không phát. Gain này chỉ dành cho bài lân. RX vẫn theo `master_volume`, không kéo lên mức loa thoại.
+- Trước khi phát: trả RX về `master_volume`, bật MultiMedia2. Nhân PCM với gain phát `8.0` (cùng số với hands-up / né đạn), rồi nhân tiếp đường cong volume của SFX intent. Medium có `scale=0.282`, nên makeup 8.0 đưa mức Medium cao hơn file gốc khoảng 7 dB. Limiter giữ đỉnh dưới khoảng −0.4 dBFS. Mute thì không phát. RX vẫn theo `master_volume`, không kéo lên mức loa thoại.
 - Scale PCM, trả RX, và ghi file phát được làm lúc `anim_voice_lion_dance_01` được init, song song với lúc load sprite. Frame mặt đầu chỉ stream sau khi `xiaozhi-play` đã chạy. Không để mặt lân lên trước rồi mới chuẩn bị loa.
 - Lần nghe 2026-12-20 15:19 trên robot: volume Medium, log `scale=0.282 makeup=2.00`. Mức phát chỉ khoảng một nửa file, trong khi MP3 trên máy phát đủ mức, nên user nghe vẫn rất nhỏ.
 - Log: `LionDance.AudioReady` khi PCM đã scale và file phát đã ghi, `LionDance.AudioStart` khi `xiaozhi-play` đã chạy, rồi `LionDance.AudioStop` khi bài dừng. `AudioStart` mới là lúc loa bắt đầu.
@@ -371,7 +371,7 @@ Lỗi dễ gặp:
 | Mặt lân chạy nhanh gấp đôi, hết ~15s | `fileList` không lặp frame | Mỗi frame nguồn phải có 2 tick |
 | Mặt bị cắt mày hoặc cắt má | Phóng sát mép rồi cắt dọc | Scale đều, giữ đủ mặt lân, cách mép ít nhất 1 px |
 | Nhạc mất đoạn đầu hoặc chỉ còn đuôi | Phát qua hàng đợi TTS | `vic-anim` phát cả file bằng `xiaozhi-play` |
-| Nhạc lân quá nhỏ | `master_volume` đang thấp, hoặc gain phát chưa bù đường cong Medium | Xem log `LionDance.AudioStart`. Medium dùng `scale=0.282`. Gain phát hiện tại `makeup=6.0`, limiter giữ đỉnh. RX vẫn theo `master_volume` |
+| Nhạc lân quá nhỏ | `master_volume` đang thấp, hoặc gain phát chưa bù đường cong Medium | Xem log `LionDance.AudioStart`. Medium dùng `scale=0.282`. Gain phát hiện tại `makeup=8.0` (cùng hands-up), limiter giữ đỉnh. RX vẫn theo `master_volume` |
 | Nhạc không đổi theo volume | Quên scale PCM hoặc loa còn mức TTS | Trả RX về `master_volume`, nhân PCM lúc anim được init |
 | Mặt lân lên rồi vài giây sau mới có nhạc | Scale PCM và `tinymix` chạy sau frame mặt đầu | Chuẩn bị PCM lúc init, chỉ stream mặt sau khi `xiaozhi-play` đã chạy |
 | Nhạc vẫn chạy khi mặt lân đã đổi | Cloud phát PCM riêng, tách khỏi animation | `vic-anim` dừng PCM khi `anim_voice_lion_dance_01` hết hoặc bị cắt |
@@ -396,7 +396,7 @@ Lỗi dễ gặp:
 - `vic-cloud` build bằng Go 1.24.4
 - `vic-anim` load `face_lion_dance` không tint hue mắt
 - `anim_voice_lion_dance_01` không bị `renderInEyeHue` tô mặt theo màu mắt
-- Nhạc lân nhân gain phát `6.0`, qua limiter, rồi mới theo `master_volume`
+- Nhạc lân nhân gain phát `8.0` (cùng hands-up), qua limiter, rồi mới theo `master_volume`
 
 Lần test 2026-12-20 11:01 trên Vector-S8G5:
 

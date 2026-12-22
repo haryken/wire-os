@@ -4,7 +4,7 @@ Tài liệu này là **quy trình làm** khi thêm một self-control kiểu “
 
 **Copy từ EMO (audio giữ / mắt hybrid / UI lệnh):** [`EMO_TO_VECTOR_PORTING_PLAYBOOK.md`](EMO_TO_VECTOR_PORTING_PLAYBOOK.md).
 
-Mẫu tham chiếu sẵn có: **pháo hoa** (`self.vector.fireworks` → `intent_seasonal_happynewyear`); **giơ tay** (`hands_up` → `intent_play_hands_up`); **múa lân** (`lion_dance` → `intent_play_lion_dance`, [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md)).
+Mẫu tham chiếu sẵn có: **pháo hoa** (`self.vector.fireworks` → `intent_seasonal_happynewyear`); **giơ tay** (`hands_up` → `intent_play_hands_up`); **múa lân** (`lion_dance` → `intent_play_lion_dance`, [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md)); **Merry Christmas** (`merry_christmas` → `intent_play_merry_christmas`, [`voice-show-actions-christmas-song-2026-12-22.md`](voice-show-actions-christmas-song-2026-12-22.md)).
 
 ---
 
@@ -27,7 +27,7 @@ Nếu chỉ là A: không áp dụng mục âm lượng hệ thống / detect. N
 3. **`self_control_immediate`** — làm ngay: tắt câu mô tả, kết thúc lượt sớm sau tool/result; nói-xong-mới-làm: phát hết mô tả rồi mới intent.
 4. **Âm thanh hệ thống** — trước/ trong lúc intent: `alsaRestoreSystemRX()` / không kéo mức TTS. Kiểm với `master_volume` thấp.
 5. **Mic đóng lúc intent chạy** — không tự mở giữa animation.
-6. **Animation và âm thanh cùng nhau** — mặt, thân, và nhạc/SFX của intent bắt đầu cùng lúc và kết thúc cùng lúc. Hoạt cảnh bị cắt hoặc bị thay thì âm thanh của intent đó dừng ngay. Không để nhạc chạy tiếp sau khi mặt đã đổi. Áp dụng cho mọi intent mới. Hát và Happy New Year làm việc này bằng audio keyframe trong animation. Múa lân làm cùng vòng đời đó trong `vic-anim`: chuẩn bị PCM lúc animation lân được init, mở loa cùng frame mặt đầu, dừng PCM khi animation đó hết hoặc bị cắt. Cloud không phát clip dài tách khỏi animation.
+6. **Animation và âm thanh cùng nhau** — mặt, thân, và nhạc/SFX của intent bắt đầu cùng lúc và kết thúc cùng lúc. Hoạt cảnh bị cắt hoặc bị thay thì âm thanh của intent đó dừng ngay. Không để nhạc chạy tiếp sau khi mặt đã đổi. Áp dụng cho mọi intent mới. Hát và Happy New Year làm việc này bằng audio keyframe trong animation. Múa lân và giơ tay / né đạn làm cùng vòng đời đó trong `vic-anim`: chuẩn bị PCM trước frame đầu, mở loa cùng frame đó, dừng PCM khi hoạt cảnh đó hết hoặc bị cắt. Cloud không phát clip dài tách khỏi animation.
 7. **Mặt full-face** — nếu clip là nguyên một mặt, không phải mắt Vector: scale đều, giữ đủ hình, cách mép 184×96 ít nhất 1 px, cùng một phép cho mọi frame. Preview GIF có viền ngoài và chờ user duyệt trước khi ship.
 8. **Chờ đúng tín hiệu hoàn thành** của hành động đó; bỏ qua `silence` và tín hiệu lệch.
 9. **Sau self-control** — nếu bật: đúng chữ `xong hành động` (không nối tên hành động). Nếu tắt: mic đóng đến wake.
@@ -185,7 +185,7 @@ Copy từ mục 8 của `SELF_CONTROL_INTENT_RULES.md`, cộng thêm với loạ
 
 OLED Vector **chỉ hiện mắt** (thường ~184×96), không có miệng/khung mặt như mockup concept cũ.
 
-**Bắt buộc khi intent hành động có mắt:** mắt vẽ bằng code (ProceduralFace live). FX là lớp riêng, ghép lên mắt. Lớp FX không mang bóng mắt cũ hay viền sáng của mắt cũ. Không bake màu mắt vào PNG rồi đè cả mặt. Cách tách, cách xuất GIF, và đường overlay trên robot: [`EYE_FX_SPLIT_PREVIEW.md`](EYE_FX_SPLIT_PREVIEW.md) mục 10.
+**Bắt buộc khi intent hành động có mắt:** mắt vẽ bằng code (ProceduralFace live), đúng cỡ mắt gốc idle khoảng 65 px. FX là lớp riêng, ghép lên mắt. Lớp FX không mang bóng mắt cũ hay viền sáng của mắt cũ. Không bake màu mắt vào PNG rồi đè cả mặt. Cách tách, cách xuất GIF, và đường overlay trên robot: [`EYE_FX_SPLIT_PREVIEW.md`](EYE_FX_SPLIT_PREVIEW.md) mục 10.
 
 Hai nguồn hình:
 
@@ -232,18 +232,18 @@ Khi đạn tách khỏi mắt, cột giữa chỉ còn viên đạn. Còn bóng 
 ### Phase 1 — Ready only (MVP cảm giác) ✅ 2026-12-19
 
 - Tool / Vosk → `intent_play_hands_up` → `ag_voice_hands_up` (lift + turn nhẹ ~5s)
-- SFX EMO: `wireos-sfx/hands_up/*.pcm` (start + stay) qua ALSA / ExternalAudio
+- SFX EMO: `wireos-sfx/hands_up/*.pcm`. `vic-anim` phát PCM (không qua cloud ALSA), chuẩn bị trước frame đầu, mở loa cùng frame, dừng khi hoạt cảnh hết. Gain phát `makeup=8.0` + limiter như múa lân, rồi theo `master_volume`.
 - Phrases: `put your hands up` / `hands up` / `hand up` (+ VI trên AI)
 - `:8080` news + tab Lệnh thoại đã cập nhật
 - Chưa có bang / RNG hit-miss
 
 ### Phase 2 — Await bang + 50/50 ✅ 2026-12-19
 
-- AwaitBang sau READY (`IntentDone` / fallback 5.5s); mic **không** AI STT
-- Ngưỡng bang: RMS **≥ 2400** trên mic đã xử lý của `vic-anim` (2×10ms); timeout 5s vẫn RNG. Đèn `WorkingOnIt` nháy đến `hands_up_complete`, không tắt lúc READY xong.
-- HIT: `hands_up_dodge.pcm` lúc đạn bay, rồi `hands_up_bang.pcm` ở frame 60 lúc vỡ + mắt ProceduralFace live + overlay FX hit
-- MISS: chỉ `hands_up_dodge.pcm` + mắt ProceduralFace live né + overlay FX miss + SayText “Haha, you miss!”
-- Chi tiết ngưỡng / deploy / lỗi cắt SFX: `voice-show-actions-hands-up-2026-12-19.md`
+- AwaitBang sau READY (`IntentDone` / fallback); mic **không** AI STT. `vic-anim` ghi cờ bang; cloud đọc cờ ngay (không Restore tinymix trước vòng chờ), đã preload FX + prepare dodge trong lúc chờ.
+- Ngưỡng bang: RMS **≥ 2400** trên mic đã xử lý của `vic-anim`; timeout 5s vẫn RNG. Đèn `WorkingOnIt` nháy đến `hands_up_complete`.
+- HIT: `hands_up_dodge.pcm` cùng frame FX đầu, rồi `hands_up_bang.pcm` cùng frame 60 lúc vỡ + mắt ProceduralFace live + overlay FX hit.
+- MISS: chỉ `hands_up_dodge.pcm` cùng frame FX đầu + mắt ProceduralFace live né + overlay FX miss + SayText “Haha, you miss!”
+- Độ lớn SFX: cùng `makeup=8.0` như múa lân. Chi tiết: `voice-show-actions-hands-up-2026-12-19.md` mục Âm thanh.
 
 ### Phase 3 — Polish FX
 
@@ -272,5 +272,6 @@ Chi tiết log nằm ở `voice-show-actions-hands-up-2026-12-19.md`.
 - Quy tắc mic / volume / resume: [`SELF_CONTROL_INTENT_RULES.md`](SELF_CONTROL_INTENT_RULES.md)
 - Port EMO → Vector (hybrid mắt, audio, UI): [`EMO_TO_VECTOR_PORTING_PLAYBOOK.md`](EMO_TO_VECTOR_PORTING_PLAYBOOK.md)
 - Hands Up Phase 1: [`voice-show-actions-hands-up-2026-12-19.md`](voice-show-actions-hands-up-2026-12-19.md)
-- Múa lân 30s: [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md). Mặt cách mép 1 px và giữ màu gốc, không tô theo hue mắt. Nhạc do `vic-anim` phát và dừng cùng `anim_voice_lion_dance_01`, có gain phát rồi vẫn theo `master_volume`.
+- Múa lân 30s: [`voice-show-actions-lion-dance-2026-12-20.md`](voice-show-actions-lion-dance-2026-12-20.md). Mặt cách mép 1 px và giữ màu gốc, không tô theo hue mắt. Nhạc do `vic-anim` phát và dừng cùng `anim_voice_lion_dance_01`, gain phát `makeup=8.0` (cùng hands-up) rồi theo `master_volume`.
+- Merry Christmas ~42s: [`voice-show-actions-christmas-song-2026-12-22.md`](voice-show-actions-christmas-song-2026-12-22.md). Hybrid như né đạn: ProceduralFace + FX vẽ lại. Overlay gửi thêm RGB để mắt đổi màu theo clip. Bảng từng frame: [`assets/christmas-song/frame-table.md`](assets/christmas-song/frame-table.md).
 - Git submodule: [`GIT_SUBMODULE_WORKFLOW.md`](GIT_SUBMODULE_WORKFLOW.md)
