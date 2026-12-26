@@ -131,7 +131,7 @@ Nói thường thường **không** đủ; cần **vỗ tay / đập bàn / “b
 | `hands_up_bang.pcm` | `gesture_gun_000.wav` (Phase 2) |
 | `hands_up_dodge.pcm` | `gesture_gun_dodge1_000.wav` (Phase 2) |
 
-`vic-anim` đọc PCM từ `cloudless/sfx/hands_up` (ưu tiên), rồi `wireos-sfx/hands_up`. Cloud không phát các file này trên ALSA.
+`vic-anim` đọc PCM từ `cloudless/sfx/hands_up` (ưu tiên), rồi `wireos-sfx/hands_up`. Cloud không phát các file này trên ALSA. Flash OTA cũng phải mang pack này theo: bản `3.0.1.700d` không cài `wireos-sfx`, nên show mất tiếng sau khi cài ảnh. Kiểm tra file trên robot theo mục **Show intent trên OTA** trong [`ACTION_SELF_CONTROL_PLAYBOOK.md`](ACTION_SELF_CONTROL_PLAYBOOK.md).
 
 ## Âm thanh — cơ chế và độ lớn
 

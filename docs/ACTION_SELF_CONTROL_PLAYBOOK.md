@@ -258,6 +258,37 @@ Chi tiết log nằm ở `voice-show-actions-hands-up-2026-12-19.md`.
 3. **SFX intent không đi `tts_gain_pct` và không mở mức loa thoại.** Mở loa theo `master_volume`.
 4. **Immediate không được phát TTS trước `tools/call`.** Xiaozhi hay nói vài chữ rồi mới gửi tool. Giữ audio đến khi biết lượt đó có phải hành động không.
 5. **Lượt `xong hành động` không có stream giao intent.** Tool `self.vector.stop` trong lượt đó không được `AlsaCancel`. Cắt loa làm mic mở lại khi câu chưa hết.
+6. **Flash OTA phải mang theo asset show.** Bản `3.0.1.700d` cài xong thì múa lân và Merry Christmas không có nhạc, không có hình. Copy tay lúc deploy không sống sót qua lần flash. Chi tiết: mục **Show intent trên OTA** bên dưới.
+
+## Show intent trên OTA
+
+Sự cố 2026-12-25, robot `3.0.1.700d`: gọi múa lân hoặc Merry Christmas thì intent khớp, nhưng không có nhạc, không có mặt show.
+
+Nguyên nhân đã đo trên robot và trên ảnh 700:
+
+- `poky/victor/meta-anki/recipes/anki-robot/vic-cloudless.bb` chỉ cài `vic-*`, `lib*`, và `en-US`. Thư mục `anki/vic-cloudless/wireos-sfx/` không vào ảnh. Robot thiếu `christmas.pcm`, `lion_dance.pcm`, FX Noel, và pack hands-up. Log: `Christmas.AudioMissing`, `[LionDance] animation audio did not start`.
+- Sprite múa lân bị lồng thêm một cấp: `spriteSequences/face_lion_dance/face_lion_dance/*.png`. Loader chỉ đọc file nằm ngay trong thư mục tên sequence. Tar lúc đó có prefix `face_lion_dance/`, còn `dependencies.py` lại unpack tar vào thư mục cùng tên, nên thành hai cấp.
+- `resources/BUILD.in` chỉ lấy `sprites/**/*.png`. `definition.json` của múa lân không vào ảnh. Sequence này lặp frame trong `fileList`, nên thiếu file đó thì loader không dựng đúng timeline.
+
+Đã sửa để lần build sau mang asset theo:
+
+- Recipe `vic-cloudless.bb` copy `wireos-sfx` vào `cloudless/sfx` và `cloudless/wireos-sfx`.
+- PNG và `definition.json` của lân nằm ngay trong `face_lion_dance/`. Tar chỉ chứa các file đó, không bọc thêm thư mục `face_lion_dance/`.
+- `BUILD.in` lấy thêm `sprites/**/*.json`.
+
+Sau khi flash một OTA mới, kiểm tra trên robot trước khi kết luận show hỏng:
+
+```text
+/anki/data/assets/cozmo_resources/cloudless/sfx/christmas/christmas.pcm
+/anki/data/assets/cozmo_resources/cloudless/sfx/lion_dance/lion_dance.pcm
+/anki/data/assets/cozmo_resources/cloudless/sfx/hands_up/hands_up_start.pcm
+/anki/data/assets/cozmo_resources/assets/sprites/spriteSequences/face_lion_dance/definition.json
+/anki/data/assets/cozmo_resources/assets/sprites/spriteSequences/face_lion_dance/face_lion_dance_0000.png
+```
+
+`definition.json` và PNG phải nằm cùng cấp. Nếu còn thư mục con `face_lion_dance/face_lion_dance/`, anim ghi `Adding FaceAnimationKeyFrame frame 0 failed` rồi `Failed to define animation 'anim_voice_lion_dance_01'`.
+
+Chỉ tăng số version trên ảnh cũ thì show vẫn thiếu. Build OTA phải chạy lại victor assets và recipe `vic-cloudless`.
 
 ## Đã chốt
 

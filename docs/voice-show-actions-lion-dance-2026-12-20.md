@@ -232,8 +232,8 @@ Thứ tự trong → ngoài. Các file dưới đây đã có trong repo.
 
 | Việc | Path |
 |------|------|
-| 450 PNG 184×96 + `definition.json` | `animation-assets/sprites/spriteSequences/face_lion_dance/` |
-| Tar sprite để ship | `animation-assets/sprites/spriteSequences/face_lion_dance.tar` |
+| 450 PNG 184×96 + `definition.json` | `animation-assets/sprites/spriteSequences/face_lion_dance/` — PNG và `definition.json` nằm ngay trong thư mục này |
+| Tar sprite để ship | `animation-assets/sprites/spriteSequences/face_lion_dance.tar` — member là `definition.json` và `face_lion_dance_0000.png`, không bọc thêm `face_lion_dance/` |
 | Anim JSON 30s | `animation-assets/animations/anim_voice_lion_dance_01.json` |
 | Group | `animation-assets/animationGroups/VoiceActions/ag_voice_lion_dance.json` |
 | Manifest | `animation-assets/anim_manifest.json` — `anim_voice_lion_dance_01`, `length_ms` 30030. File này đang gitignore; deploy thẳng hoặc `git add -f` |
@@ -372,6 +372,7 @@ Lỗi dễ gặp:
 | Mặt bị cắt mày hoặc cắt má | Phóng sát mép rồi cắt dọc | Scale đều, giữ đủ mặt lân, cách mép ít nhất 1 px |
 | Nhạc mất đoạn đầu hoặc chỉ còn đuôi | Phát qua hàng đợi TTS | `vic-anim` phát cả file bằng `xiaozhi-play` |
 | Nhạc lân quá nhỏ | `master_volume` đang thấp, hoặc gain phát chưa bù đường cong Medium | Xem log `LionDance.AudioStart`. Medium dùng `scale=0.282`. Gain phát hiện tại `makeup=8.0` (cùng hands-up), limiter giữ đỉnh. RX vẫn theo `master_volume` |
+| Sau khi flash OTA: intent khớp, không mặt, không nhạc | Ảnh thiếu `lion_dance.pcm`, sprite bị lồng `face_lion_dance/face_lion_dance/`, hoặc thiếu `definition.json` | Xem mục **Show intent trên OTA** trong `ACTION_SELF_CONTROL_PLAYBOOK.md`. Log `Failed to define animation 'anim_voice_lion_dance_01'` và `[LionDance] animation audio did not start` |
 | Nhạc không đổi theo volume | Quên scale PCM hoặc loa còn mức TTS | Trả RX về `master_volume`, nhân PCM lúc anim được init |
 | Mặt lân lên rồi vài giây sau mới có nhạc | Scale PCM và `tinymix` chạy sau frame mặt đầu | Chuẩn bị PCM lúc init, chỉ stream mặt sau khi `xiaozhi-play` đã chạy |
 | Nhạc vẫn chạy khi mặt lân đã đổi | Cloud phát PCM riêng, tách khỏi animation | `vic-anim` dừng PCM khi `anim_voice_lion_dance_01` hết hoặc bị cắt |

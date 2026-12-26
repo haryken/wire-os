@@ -258,6 +258,8 @@ Notes from scripts (**VERIFIED**):
 - Stops `anki-robot.target`, rsyncs staged tree to robot (`rsync://…:1873/anki_root/` in deploy script).
 - Checks `/etc/os-version` and `/etc/victor-compat-version` compatibility.
 
+**Show assets on a full OTA (2026-12-25):** flashing `3.0.1.700d` removed the hand-copied Christmas, lion-dance, and hands-up packs. `vic-cloudless.bb` now installs `anki/vic-cloudless/wireos-sfx` into the image. Lion sprites must sit directly in `face_lion_dance/` with `definition.json`. After flash, confirm those files exist before calling the show broken. Details: [`ACTION_SELF_CONTROL_PLAYBOOK.md`](ACTION_SELF_CONTROL_PLAYBOOK.md) section **Show intent trên OTA**.
+
 **CRITICAL — cloudless wipe (**VERIFIED** 2026-08-08 on robot):**  
 Victor staging/`deploy.sh` rsync **deletes** files under `/anki` that are not in the victor stage — including:
 

@@ -139,6 +139,15 @@ do_install() {
     install -m 0550 ${WORKSPACE}/anki/vic-cloudless/build/vic-* ${D}/anki/bin/
     install -m 0644 ${WORKSPACE}/anki/vic-cloudless/build/lib* ${D}/anki/lib/
     cp -r ${WORKSPACE}/anki/vic-cloudless/build/en-US ${D}/anki/data/assets/cozmo_resources/cloudless/
+    # Show audio and face FX. Anim and cloud search both cloudless/sfx and
+    # cloudless/wireos-sfx; neither tree was installed, so a flashed image
+    # played the animation request with no PCM and no overlay.
+    if [ -d ${WORKSPACE}/anki/vic-cloudless/wireos-sfx ]; then
+        install -d ${D}/anki/data/assets/cozmo_resources/cloudless/sfx
+        install -d ${D}/anki/data/assets/cozmo_resources/cloudless/wireos-sfx
+        cp -a ${WORKSPACE}/anki/vic-cloudless/wireos-sfx/. ${D}/anki/data/assets/cozmo_resources/cloudless/sfx/
+        cp -a ${WORKSPACE}/anki/vic-cloudless/wireos-sfx/. ${D}/anki/data/assets/cozmo_resources/cloudless/wireos-sfx/
+    fi
 
     install -m 0440 ${WORKSPACE}/anki/vic-cloudless/extra/cloud.sudoers ${D}/etc/sudoers.d/cloud
     install -m 0755 ${WORKSPACE}/anki/vic-cloudless/extra/setfreq ${D}/usr/sbin/

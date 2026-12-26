@@ -158,6 +158,8 @@ Chi tiết Hands Up: [`voice-show-actions-hands-up-2026-12-19.md`](voice-show-ac
 | Build `vic-cloud` bằng **Go 1.26+** | Segfault trên robot → dùng **Go 1.24.x** |
 | Quên `/anki/bin/xiaozhi-play` (chỉ có bridge) | SFX/TTS ALSA im hoặc fallback `tinyplay` sai |
 | Quên `cloudless/sfx/<feature>/*.pcm` hoặc `en-US.json` merge | Intent khớp nhưng không tiếng / Vosk không thấy phrase |
+| OTA không cài `anki/vic-cloudless/wireos-sfx` | Flash xong thì múa lân, Merry Christmas, hands-up mất nhạc và FX. Copy tay lúc deploy bị lần flash sau xóa | Recipe `vic-cloudless.bb` phải copy `wireos-sfx` vào ảnh. Xem `ACTION_SELF_CONTROL_PLAYBOOK.md` mục **Show intent trên OTA** |
+| Sprite sequence lồng thêm một thư mục, hoặc thiếu `definition.json` | `Failed to define animation`. Loader chỉ đọc file ngay trong thư mục tên sequence | PNG và `definition.json` cùng cấp. Tar không được bọc thêm tên sequence, vì unpack đã tạo thư mục đó |
 | Anim group không nằm `animationGroups/VoiceActions/` hoặc thiếu `anim_manifest.json` | Engine không play group |
 | Smoke bằng **AppIntent** tên `intent_play_*` | `NoAppIntentMatch` — show dùng **cloud** `simple_voice_responses` |
 | Full `vic-cloudless/deploy.sh` mỗi lần iterate | Chậm (~70 MB Vosk); ưu tiên scp artifact cần thiết |

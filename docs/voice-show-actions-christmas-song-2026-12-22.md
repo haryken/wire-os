@@ -274,3 +274,4 @@ Lần gọi đầu 15:42:43: MCP khớp `intent_play_merry_christmas`, engine ph
 - Nhạc, thân, overlay bắt đầu cùng lúc và dừng cùng lúc. Cắt anim thì nhạc dừng.  
 - “happy holidays” vẫn là intent cũ.  
 - Không có số đo latency live trong lượt này.
+- Sau khi flash OTA, robot phải còn `cloudless/sfx/christmas/christmas.pcm`, `pose.json`, và `live_fx/`. Bản `3.0.1.700d` thiếu các file này vì recipe chưa cài `wireos-sfx`. Log lúc đó: `Christmas.AudioMissing: christmas.pcm not found`. Cách kiểm tra: [`ACTION_SELF_CONTROL_PLAYBOOK.md`](ACTION_SELF_CONTROL_PLAYBOOK.md) mục **Show intent trên OTA**.
