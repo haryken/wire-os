@@ -292,6 +292,8 @@ Quy tắc này áp dụng cho mọi intent hành động có mắt. Playbook: [`
 
 `DisplayFaceImageRGB` vẫn là ống gửi pixel. Khác biệt nằm ở cờ. Không có cờ thì `vic-anim` giữ hành vi cũ: nhận đủ chunk RGB thì thay cả mặt. Có cờ thì cùng các chunk đó được hiểu là lớp FX.
 
+Mỗi frame FX đi qua engine thành khoảng 30 gói 1209 byte. Nếu `vic-anim` đang chờ loa và không đọc socket, các gói này làm socket đầy và engine cắt kết nối. Vòng chờ loa phải gọi `DrainEngineMessages()`. Quy tắc và log đã đo: [`SELF_CONTROL_INTENT_RULES.md`](SELF_CONTROL_INTENT_RULES.md) mục 4.1.
+
 Stock firmware không ghép được kiểu này. Gửi FX-only bằng `DisplayFaceImageRGB` trên firmware cũ sẽ thay mắt bằng ảnh FX, và pixel đen che mắt.
 
 ### 10.2 File điều khiển

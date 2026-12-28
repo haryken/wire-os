@@ -125,6 +125,8 @@ Giơ tay / né đạn dùng cùng cơ chế phát PCM. `vic-anim` chuẩn bị s
 
 Intent sau này nếu tiếng chưa có trong bank Wwise, vẫn phải gắn tiếng vào vòng đời animation như vậy. Không để cloud phát clip dài tách khỏi mặt và thân.
 
+Khi `vic-anim` giữ frame đầu để chờ loa, luồng anim vẫn phải đọc message từ engine. Merry Christmas ngày 2026-12-27 trên robot `192.168.100.45` đã đo đúng lỗi này: cloud bắt đầu gửi FX ngay khi thấy cờ audio, mỗi frame khoảng 30 gói `displayFaceImageRGBChunk` dài 1209 byte, `vic-anim` đang chờ `StartChristmasAudio`, socket đầy, engine ghi `Sent -1/1209 bytes to robot (11 Resource temporarily unavailable)`, rồi `vic-engine` thoát. Show dừng sau vài giây và stack restart. Cách giữ: trong vòng chờ loa của múa lân, giơ tay, và Merry Christmas, gọi `AnimProcessMessages::DrainEngineMessages()`. `RobotConnectionManager::SendData` gửi lại khi errno là `EAGAIN`, `EWOULDBLOCK`, hoặc `ENOBUFS`. Intent mới dùng cùng kiểu chờ loa và cùng đường FX thì phải giữ hai chỗ đó. Sau khi deploy, gọi show đến hết clip. Engine còn sống, và log có `AudioStart` rồi `AudioStop` cách nhau đúng độ dài bài.
+
 ## 5. Lời AI trong lúc hành động
 
 - Khi chế độ làm ngay đang bật, không phát câu mô tả của hành động. Chỉ giữ audio trong lúc `tools/call` của lượt đó còn đang chạy. Tool không trả intent, hoặc lượt không gọi tool, thì phát ngay khi audio tới. Tool trả intent thì bỏ phần đã giữ và cắt loa. Không giữ cả câu chat hay self-control chỉ lấy thông tin cho đến hết TTS.

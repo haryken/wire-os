@@ -28,12 +28,13 @@ Nếu chỉ là A: không áp dụng mục âm lượng hệ thống / detect. N
 4. **Âm thanh hệ thống** — trước/ trong lúc intent: `alsaRestoreSystemRX()` / không kéo mức TTS. Kiểm với `master_volume` thấp.
 5. **Mic đóng lúc intent chạy** — không tự mở giữa animation.
 6. **Animation và âm thanh cùng nhau** — mặt, thân, và nhạc/SFX của intent bắt đầu cùng lúc và kết thúc cùng lúc. Hoạt cảnh bị cắt hoặc bị thay thì âm thanh của intent đó dừng ngay. Không để nhạc chạy tiếp sau khi mặt đã đổi. Áp dụng cho mọi intent mới. Hát và Happy New Year làm việc này bằng audio keyframe trong animation. Múa lân và giơ tay / né đạn làm cùng vòng đời đó trong `vic-anim`: chuẩn bị PCM trước frame đầu, mở loa cùng frame đó, dừng PCM khi hoạt cảnh đó hết hoặc bị cắt. Cloud không phát clip dài tách khỏi animation.
-7. **Mặt full-face** — nếu clip là nguyên một mặt, không phải mắt Vector: scale đều, giữ đủ hình, cách mép 184×96 ít nhất 1 px, cùng một phép cho mọi frame. Preview GIF có viền ngoài và chờ user duyệt trước khi ship.
-8. **Chờ đúng tín hiệu hoàn thành** của hành động đó; bỏ qua `silence` và tín hiệu lệch.
-9. **Sau self-control** — nếu bật: đúng chữ `xong hành động` (không nối tên hành động). Nếu tắt: mic đóng đến wake.
-10. **Công tắc `:8080` (nếu có)** — tắt = hội thoại AI thường, không chạy intent.
-11. **Không gắn cờ hoàn thành giọng** cho hành động bấm từ web.
-12. **UI `:8080` bắt buộc** khi có intent/lệnh mới:
+7. **Anim vẫn đọc socket khi chờ loa** — nếu intent mới giữ frame đầu đến khi loa chạy, rồi cloud gửi FX bằng `DisplayFaceImageRGB`, vòng chờ đó phải gọi `AnimProcessMessages::DrainEngineMessages()`. Mỗi frame mặt là khoảng 30 gói 1209 byte. Anim đứng chờ mà không đọc thì socket đầy, engine ghi `RobotConnectionManager.SendData.Error` với errno 11, rồi stack restart. Engine cũng phải gửi lại khi socket tạm đầy. Sau khi gắn show mới, gọi show đến hết clip và xem `vic-engine` còn sống. Chi tiết: [`SELF_CONTROL_INTENT_RULES.md`](SELF_CONTROL_INTENT_RULES.md) mục 4.1.
+8. **Mặt full-face** — nếu clip là nguyên một mặt, không phải mắt Vector: scale đều, giữ đủ hình, cách mép 184×96 ít nhất 1 px, cùng một phép cho mọi frame. Preview GIF có viền ngoài và chờ user duyệt trước khi ship.
+9. **Chờ đúng tín hiệu hoàn thành** của hành động đó; bỏ qua `silence` và tín hiệu lệch.
+10. **Sau self-control** — nếu bật: đúng chữ `xong hành động` (không nối tên hành động). Nếu tắt: mic đóng đến wake.
+11. **Công tắc `:8080` (nếu có)** — tắt = hội thoại AI thường, không chạy intent.
+12. **Không gắn cờ hoàn thành giọng** cho hành động bấm từ web.
+13. **UI `:8080` bắt buộc** khi có intent/lệnh mới:
     - Tab **✨ Tính năng mới** — news-card (user biết có gì mới).
     - Tab **Lệnh thoại** — cả panel AI **và** Vosk: ghi rõ **đọc/nói thế nào** (phrase thật).
     - `index.html` + `i18n.js` (vi+en). Không chỉ sửa MD repo.

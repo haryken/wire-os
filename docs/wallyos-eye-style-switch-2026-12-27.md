@@ -1,7 +1,7 @@
 # Đổi kiểu mắt WireOS và WallyOS
 
 **Ngày:** 2026-12-27  
-**Trạng thái:** mới xem source. Chưa sửa code, chưa làm nút trên `:8080`, chưa đưa lên robot.  
+**Trạng thái:** đã làm công tắc, đã đưa lên robot Vector-S8G5. Mặc định vẫn là mắt WireOS. Màu mắt đang chọn được giữ nguyên.  
 **Source đã xem:** WireOS trong repo này, và WallyOS tại `/home/linh/Projects/WallyOS`.
 
 Câu hỏi đã bàn: trên `:8080` có làm được công tắc đổi giữa mắt WireOS hiện tại và mắt kiểu WallyOS hay không, và việc đó có đổi lệnh hay hành động không.
@@ -54,6 +54,16 @@ Cỡ mắt của WallyOS không đổi mí mắt, góc mắt, hay vị trí mắ
 
 Scanline và hình phủ được `vic-anim` đọc lại khoảng mỗi giây, nên đổi được ngay khi file cài đặt đổi.
 
+## Màu mắt
+
+WallyOS không khóa mắt vào một màu. Bộ vẽ mắt vẫn tô theo hue và saturation đang chọn, giống Vector. Màu mặc định vẫn là hue `0.45`, saturation `1.0`. Lệnh đổi màu mắt, màu tùy chỉnh, và cài đặt `eye_color` / `custom_eye_color` vẫn còn trong source WallyOS.
+
+Đổi cỡ mắt, bật scanline, hay đổi hình phủ không thay màu đang chọn. Hình phủ và nhiều hiệu ứng mặt của WallyOS được tô theo màu mắt hiện tại. Đèn lưng lúc nói cũng lấy hue và saturation đó.
+
+Một số hiệu ứng riêng của WallyOS tự chọn màu cho hiệu ứng đó, ví dụ hồng, xanh băng, xanh lá, cam. Các màu đó chỉ dùng cho hiệu ứng ấy. Mắt thường vẫn theo màu robot đang chọn.
+
+Công tắc kiểu mắt trên WireOS giữ nguyên màu mắt đang chọn.
+
 ## Hình phủ trong mắt
 
 Hình phủ đã có sẵn trên WireOS hiện tại. Bộ vẽ mắt đọc ảnh trong `anki/victor/resources/assets/faceOverlays/`: lesbian, gay, bi, trans, pan, frog, all, galaxy. Ảnh riêng nằm ở `/data/data/customFaceOverlay.jpg`.
@@ -62,21 +72,26 @@ Trên robot hiện tại, các hình này bật bằng biến console của `vic
 
 WallyOS đưa cùng bộ hình đó ra cài đặt. Hình có sẵn nằm trên robot. Chỉ ảnh riêng mới được robot lấy từ wire-pod: khi chọn `custom`, robot gọi `GET http://<wire-pod>:8080/api-sdk/face_overlay_image?serial=<esn>` khoảng mỗi 15 giây và lưu `/data/data/customFaceOverlay.jpg`. Ảnh game trên mặt robot cũng đã nằm trong animation của robot. wire-pod chỉ gửi tên overlay, không gửi từng khung hình game.
 
-## Nếu sau này làm công tắc
+## Công tắc đã làm
 
-Việc cần làm nằm ở phần vẽ mắt, không nằm ở behavior:
+Trên `:8080`, mục **Màu mắt** có thêm **Kiểu mắt**:
 
-1. Chọn kiểu mắt sẽ đổi: chỉ cỡ mắt danh nghĩa, chỉ scanline, cả hai, hay thêm cỡ mắt lúc chạy như WallyOS.
-2. Để `vic-anim` đọc một file cài đặt và áp dụng khi đang chạy, giống cách WallyOS đọc `persistent/wally/`.
-3. Thêm nút trên `:8080` để ghi file đó. Nút web một mình không đổi được mắt.
-4. Giữ nguyên màu mắt đang chọn. Đổi kiểu mắt không được reset hue và saturation.
-5. Kiểm tra các show đang vẽ mắt sống, vì show đó cũng đi qua cùng bộ vẽ mắt.
+- **Mắt WireOS hiện tại:** cao 57, rộng 43, khoảng cách 92, scanline tắt.
+- **Mắt kiểu WallyOS:** cao 59, rộng 45, khoảng cách 94, scanline bật. Mỗi hàng mắt cách một hàng bị tối.
 
-Mức sửa là vừa: phải sửa `vic-anim` và trang cài đặt, rồi build và đưa `vic-anim` cùng trang web lên robot. Không cần đổi cây behavior, intent, hay cloud.
+Công tắc không đổi hue hay saturation. Màu cam đang chọn trên robot vẫn là preset cam sau khi đổi kiểu.
+
+Cài đặt nằm ở `/data/data/com.anki.victor/persistent/wireos/eye_style`, nội dung `wireos` hoặc `wally`. Không có file thì dùng mắt WireOS. `vic-anim` đọc lại file khoảng mỗi giây, nên mắt đổi khi robot đang chạy.
+
+API:
+
+- `GET /api/mods/JdocSettings/getEyeStyle`
+- `GET /api/mods/JdocSettings/setEyeStyle?style=wireos` hoặc `style=wally`
+
+Công tắc này không đổi cỡ mắt lúc chạy của WallyOS (`small` / `medium` / `large`) và không thêm nút hình phủ trong mắt.
 
 ## Việc chưa làm
 
-- Chưa chọn sẽ đổi những gì khi bấm công tắc.
-- Chưa sửa `vic-anim`.
-- Chưa thêm nút trên `:8080`.
-- Chưa đưa thay đổi mắt lên robot.
+- Chưa thêm các mức cỡ mắt lúc chạy của WallyOS.
+- Chưa thêm nút hình phủ trong mắt trên `:8080`.
+- Thay đổi này chưa được commit.
