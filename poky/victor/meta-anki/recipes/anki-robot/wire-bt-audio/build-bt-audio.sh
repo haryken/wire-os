@@ -40,6 +40,7 @@ ${CXX} ${CXXFLAGS} -c "${BTD}/main.cpp" -o "${OBJ}/main.o"
 ${CXX} ${CXXFLAGS} -c "${BTD}/btstack.cpp" -o "${OBJ}/btstack.o"
 ${CXX} ${CXXFLAGS} -c "${BTD}/classic_speaker.cpp" -o "${OBJ}/classic_speaker.o"
 ${CXX} ${CXXFLAGS} -c "${BTD}/classic_audio.cpp" -o "${OBJ}/classic_audio.o"
+${CXX} ${CXXFLAGS} -c "${BTD}/classic_mic.cpp" -o "${OBJ}/classic_mic.o"
 ${CXX} ${CXXFLAGS} -c "${BTD}/btutils.cpp" -o "${OBJ}/btutils.o"
 ${CXX} ${CXXFLAGS} -c "${BTD}/agent.cpp" -o "${OBJ}/agent.o"
 ${CXX} ${CXXFLAGS} -c "${BTD}/device_info.cpp" -o "${OBJ}/device_info.o"
@@ -57,6 +58,7 @@ ${CC} ${CFLAGS} -c "${COMMON}/properties_compat.c" -o "${OBJ}/properties_compat.
 ${CXX} --sysroot="${SYSROOT}" -O0 -g "${OBJ}"/*.o -lpthread -lhardware -lcutils -o "${OUT}/ankibluetoothd"
 ${CC} --sysroot="${SYSROOT}" -O2 -shared -fPIC -o "${OUT}/libwirebtaudio.so" "${BTD}/wire_bt_audio.c" -ldl -lasound
 ${CC} --sysroot="${SYSROOT}" -O2 -o "${OUT}/xiaozhi-play" "${ROOT}/anki/vic-cloudless/extra/xiaozhi-play.c" -ltinyalsa
+${CC} --sysroot="${SYSROOT}" -O2 -o "${OUT}/bt-mic-cap" "${ROOT}/anki/vic-cloudless/extra/bt-mic-cap.c" -ltinyalsa
 ${CC} --sysroot="${SYSROOT}" -O2 -o "${OUT}/tinyplay" "${ROOT}/anki/vic-cloudless/extra/tinyplay-bt.c"
 
 echo "wire-bt-audio build ok"

@@ -430,9 +430,11 @@ void ClassicSpeakerInit() {
   }
   logi("classic speaker A2DP source ready");
   ClassicAudioStart();
+  ClassicMicStart();
 }
 
 void ClassicSpeakerCleanup() {
+  ClassicMicStop();
   const btav_interface_t* av = nullptr;
   {
     std::lock_guard<std::mutex> lock(sMutex);

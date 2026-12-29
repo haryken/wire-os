@@ -35,6 +35,7 @@ ankibluetoothd_SOURCES = 	main.cpp \
 				btstack.cpp \
 				classic_speaker.cpp \
 				classic_audio.cpp \
+				classic_mic.cpp \
 				btutils.cpp \
 				agent.cpp \
 				device_info.cpp \

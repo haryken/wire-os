@@ -41,6 +41,10 @@ void ClassicSnapshot(int* scanning, std::vector<BluetoothDaemon::ClassicDeviceRe
 BluetoothDaemon::OnClassicStatusArgs ClassicStatus();
 bool ClassicSpeakerConnected();
 void ClassicAudioStart();
+void ClassicMicStart();
+void ClassicMicStop();
+bool ClassicMicActive();
+void ClassicMicSetA2dpIdle(bool idle);
 
 }  // namespace BluetoothStack
 }  // namespace Anki

@@ -31,6 +31,7 @@ do_install() {
     install -m 0755 ${B}/tinyplay ${D}${libdir}/${BPN}/tinyplay
     install -m 0755 ${B}/libwirebtaudio.so ${D}${libdir}/libwirebtaudio.so
     install -m 0755 ${B}/xiaozhi-play ${D}/anki/bin/xiaozhi-play
+    install -m 0755 ${B}/bt-mic-cap ${D}/anki/bin/bt-mic-cap
     install -m 0644 ${THISDIR}/wire-bt-audio/bt-audio.conf ${D}${sysconfdir}/systemd/system/vic-anim.service.d/bt-audio.conf
 }
 
@@ -42,6 +43,7 @@ FILES_SOLIBSDEV = ""
 FILES:${PN} += "${libdir}/${BPN}"
 FILES:${PN} += "${libdir}/libwirebtaudio.so"
 FILES:${PN} += "/anki/bin/xiaozhi-play"
+FILES:${PN} += "/anki/bin/bt-mic-cap"
 FILES:${PN} += "${sysconfdir}/systemd/system/vic-anim.service.d/bt-audio.conf"
 
 RDEPENDS:${PN} += "tinyalsa alsa-lib libhardware libcutils"

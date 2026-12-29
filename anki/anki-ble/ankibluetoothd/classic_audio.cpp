@@ -480,7 +480,17 @@ void AudioThread() {
     }
 
     if (!connected) {
+      ClassicMicSetA2dpIdle(true);
       continue;
+    }
+    bool paused = ClassicMicActive();
+    if (paused) {
+      // Headsets cannot stream A2DP while their microphone link is open.
+      if (data >= 0) {
+        StopA2dpStream(&ctrl, &data);
+      }
+      ClassicMicSetA2dpIdle(true);
+      retry_at = NowUs() + 300000;
     }
     if (data < 0) {
       if (NowUs() < retry_at) {
@@ -497,7 +507,9 @@ void AudioThread() {
         }
         continue;
       }
+      ClassicMicSetA2dpIdle(false);
       if (StartA2dpStream(&ctrl, &data) < 0) {
+        ClassicMicSetA2dpIdle(true);
         stream_start = NowUs();
         frames_sent = 0;
         retry_at = stream_start + 500000;
@@ -519,6 +531,7 @@ void AudioThread() {
       if (!WriteA2dpPcm(data, mixed.data(), mixed.size() * sizeof(int16_t))) {
         loge("classic a2dp pcm write failed: %s", strerror(errno));
         StopA2dpStream(&ctrl, &data);
+        ClassicMicSetA2dpIdle(true);
         stream_start = NowUs();
         frames_sent = 0;
         retry_at = stream_start + 500000;
