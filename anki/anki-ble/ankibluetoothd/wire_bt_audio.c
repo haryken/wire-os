@@ -3,23 +3,37 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/un.h>
+#include <time.h>
 #include <unistd.h>
 
 static const char* kPcmPath = "/tmp/wire-bt-pcm.sock";
 static const char* kRoutePath = "/tmp/wire-bt-route";
 static const uint32_t kPcmMagic = 0x4d435057;
+/* vic-anim's audio engine calls this. A stalled Bluetooth bridge must never
+ * hold that thread, or the wake word and the face freeze. */
+static const int kSendTimeoutMs = 250;
+static const uint64_t kRetryUs = 1000000;
 
 static int sSock = -1;
 static unsigned int sRate = 0;
 static unsigned int sChannels = 0;
+static uint64_t sRetryAt = 0;
+static uint64_t sDropUntil = 0;
 
 typedef snd_pcm_sframes_t (*WriteiFn)(snd_pcm_t*, const void*, snd_pcm_uframes_t);
+
+static uint64_t NowUs(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (uint64_t) ts.tv_sec * 1000000ull + (uint64_t) ts.tv_nsec / 1000ull;
+}
 
 static int RouteOn(void) {
   int fd = open(kRoutePath, O_RDONLY);
@@ -37,6 +51,43 @@ static void CloseSock(void) {
     close(sSock);
     sSock = -1;
   }
+}
+
+static int SendBounded(int fd, const void* buffer, size_t bytes) {
+  const uint8_t* in = (const uint8_t*) buffer;
+  size_t sent = 0;
+  uint64_t deadline = NowUs() + (uint64_t) kSendTimeoutMs * 1000ull;
+  while (sent < bytes) {
+    ssize_t n = send(fd, in + sent, bytes - sent, MSG_DONTWAIT | MSG_NOSIGNAL);
+    if (n > 0) {
+      sent += (size_t) n;
+      deadline = NowUs() + (uint64_t) kSendTimeoutMs * 1000ull;
+      continue;
+    }
+    if (n < 0 && errno == EINTR) {
+      continue;
+    }
+    if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) {
+      return -1;
+    }
+    uint64_t now = NowUs();
+    if (now >= deadline) {
+      return -1;
+    }
+    struct pollfd pfd;
+    pfd.fd = fd;
+    pfd.events = POLLOUT;
+    pfd.revents = 0;
+    int wait_ms = (int) ((deadline - now + 999) / 1000);
+    int ready = poll(&pfd, 1, wait_ms);
+    if (ready < 0 && errno != EINTR) {
+      return -1;
+    }
+    if (ready > 0 && (pfd.revents & (POLLERR | POLLHUP | POLLNVAL))) {
+      return -1;
+    }
+  }
+  return 0;
 }
 
 static int EnsureSock(snd_pcm_t* pcm) {
@@ -61,7 +112,12 @@ static int EnsureSock(snd_pcm_t* pcm) {
     return 0;
   }
   CloseSock();
-  int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+  sRate = rate;
+  sChannels = channels;
+  if (NowUs() < sRetryAt) {
+    return -1;
+  }
+  int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
   if (fd < 0) {
     return -1;
   }
@@ -75,21 +131,31 @@ static int EnsureSock(snd_pcm_t* pcm) {
   }
   int sndbuf = 8192;
   setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf));
-  uint32_t magic = kPcmMagic;
-  uint32_t rate32 = rate;
-  uint16_t channels16 = (uint16_t) channels;
-  uint16_t bits = 16;
-  if (write(fd, &magic, 4) != 4 ||
-      write(fd, &rate32, 4) != 4 ||
-      write(fd, &channels16, 2) != 2 ||
-      write(fd, &bits, 2) != 2) {
+  struct {
+    uint32_t magic;
+    uint32_t rate;
+    uint16_t channels;
+    uint16_t bits;
+  } header = {kPcmMagic, rate, (uint16_t) channels, 16};
+  if (SendBounded(fd, &header, sizeof(header)) != 0) {
     close(fd);
     return -1;
   }
   sSock = fd;
-  sRate = rate;
-  sChannels = channels;
   return 0;
+}
+
+/* Consume frames in real time without sound while the bridge is unavailable. */
+static void DropPaced(snd_pcm_uframes_t frames) {
+  uint64_t now = NowUs();
+  if (sDropUntil < now) {
+    sDropUntil = now;
+  }
+  sDropUntil += (uint64_t) frames * 1000000ull / sRate;
+  uint64_t wait = sDropUntil - now;
+  if (wait > 0) {
+    usleep((useconds_t) wait);
+  }
 }
 
 snd_pcm_sframes_t snd_pcm_writei(snd_pcm_t* pcm, const void* buffer, snd_pcm_uframes_t size) {
@@ -97,23 +163,29 @@ snd_pcm_sframes_t snd_pcm_writei(snd_pcm_t* pcm, const void* buffer, snd_pcm_ufr
   if (!real_writei) {
     real_writei = (WriteiFn) dlsym(RTLD_NEXT, "snd_pcm_writei");
   }
-  if (RouteOn() && EnsureSock(pcm) == 0 && sChannels > 0) {
-    size_t bytes = (size_t) size * sChannels * sizeof(int16_t);
-    const uint8_t* in = (const uint8_t*) buffer;
-    size_t sent = 0;
-    while (sent < bytes) {
-      ssize_t n = write(sSock, in + sent, bytes - sent);
-      if (n <= 0) {
-        CloseSock();
-        break;
-      }
-      sent += (size_t) n;
+  if (RouteOn()) {
+    if (sSock < 0) {
+      sRate = 0;
     }
-    if (sent == bytes) {
+    if (EnsureSock(pcm) == 0 && sChannels > 0) {
+      size_t bytes = (size_t) size * sChannels * sizeof(int16_t);
+      if (SendBounded(sSock, buffer, bytes) == 0) {
+        sDropUntil = 0;
+        return (snd_pcm_sframes_t) size;
+      }
+      CloseSock();
+      sRetryAt = NowUs() + kRetryUs;
+    } else if (sRate > 0 && NowUs() >= sRetryAt) {
+      sRetryAt = NowUs() + kRetryUs;
+    }
+    if (sRate > 0) {
+      DropPaced(size);
       return (snd_pcm_sframes_t) size;
     }
-  } else if (!RouteOn()) {
+  } else {
     CloseSock();
+    sRetryAt = 0;
+    sDropUntil = 0;
   }
   if (!real_writei) {
     return -ENOSYS;

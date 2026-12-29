@@ -121,7 +121,7 @@ Khi loa Bluetooth đang kết nối, `/tmp/wire-bt-route` là `1`. Tiếng hệ 
 - `/anki/bin/xiaozhi-play`
 - `/etc/systemd/system/vic-anim.service.d/bt-audio.conf`
 
-`ankibluetoothd_%.bbappend` xóa daemon dựng sẵn để khỏi trùng đường dẫn. `tinyalsa_%.bbappend` đổi player gốc thành `/usr/bin/tinyplay.stock`.
+Recipe đặt tạm `ankibluetoothd` và `tinyplay` trong `/usr/lib/wire-bt-audio`. Khi ghép rootfs, `wire_bt_audio_rootfs_hook` trong `meta-anki/recipes-products/images/machine-robot-image.bbappend` đổi player gốc thành `/usr/bin/tinyplay.stock` rồi chuyển hai binary mới vào `/usr/bin`. `wire-bt-audio` nằm trong `cleanList` của `poky/build/conf/set_bb_env.sh` để mỗi lần build OTA đều biên dịch lại.
 
 `master_volume=0` chỉ tắt loa trong. Khi route Bluetooth đang bật, các clip PCM trên vẫn phát sang loa Bluetooth ở mức Medium. Bản `vic-anim` trên robot phải là bản có kiểm tra `/tmp/wire-bt-route`. Lần đo 2026-12-28 trên `192.168.100.45`, volume đang `0` và robot vẫn chạy `vic-anim` cũ, nên múa lân, Merry Christmas và bắn súng không được phát. Ngày 2026-12-29 robot không còn ở địa chỉ đó, chưa nghe lại được.
 

@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -40,6 +41,9 @@ const size_t kMixFrames = 512;
 const size_t kQueueLimitFrames = 44100 * 80 / 1000;
 const int kSockBufBytes = 8192;
 const size_t kMaxClients = 4;
+const int kA2dpWriteTimeoutMs = 1000;
+const int kA2dpCtrlTimeoutSec = 3;
+const uint64_t kMaxCatchUpFrames = kOutRate / 10;
 
 std::atomic<bool> sAudioStarted(false);
 
@@ -104,6 +108,9 @@ bool ReadFull(int fd, void* buf, size_t len) {
   size_t got = 0;
   while (got < len) {
     ssize_t n = read(fd, out + got, len - got);
+    if (n < 0 && errno == EINTR) {
+      continue;
+    }
     if (n <= 0) {
       return false;
     }
@@ -116,7 +123,10 @@ bool WriteFull(int fd, const void* buf, size_t len) {
   const uint8_t* in = static_cast<const uint8_t*>(buf);
   size_t sent = 0;
   while (sent < len) {
-    ssize_t n = write(fd, in + sent, len - sent);
+    ssize_t n = send(fd, in + sent, len - sent, MSG_NOSIGNAL);
+    if (n < 0 && errno == EINTR) {
+      continue;
+    }
     if (n <= 0) {
       return false;
     }
@@ -125,13 +135,48 @@ bool WriteFull(int fd, const void* buf, size_t len) {
   return true;
 }
 
+// The stack's reader gives up on a packet after 10 ms and does not resync.
+// A header that arrives ahead of its payload desynchronizes the stream and can
+// overflow the reader's buffer, so header and payload go out in one send that
+// the kernel queues as a single buffer.
 bool WriteA2dpPcm(int fd, const int16_t* samples, size_t bytes) {
-  if (bytes == 0 || (bytes % kA2dpPcmAlign) != 0) {
+  if (bytes == 0 || (bytes % kA2dpPcmAlign) != 0 || bytes > kMixFrames * 4) {
+    errno = EINVAL;
     return false;
   }
-  const uint8_t* in = reinterpret_cast<const uint8_t*>(samples);
-  uint32_t header[2] = {kA2dpCodecPcm, static_cast<uint32_t>(bytes)};
-  return WriteFull(fd, header, sizeof(header)) && WriteFull(fd, in, bytes);
+  uint32_t packet[2 + kMixFrames];
+  packet[0] = kA2dpCodecPcm;
+  packet[1] = static_cast<uint32_t>(bytes);
+  memcpy(&packet[2], samples, bytes);
+  const size_t total = 2 * sizeof(uint32_t) + bytes;
+
+  pollfd pfd;
+  pfd.fd = fd;
+  pfd.events = POLLOUT;
+  pfd.revents = 0;
+  int ready;
+  do {
+    ready = poll(&pfd, 1, kA2dpWriteTimeoutMs);
+  } while (ready < 0 && errno == EINTR);
+  if (ready == 0) {
+    errno = ETIMEDOUT;
+    return false;
+  }
+  if (ready < 0) {
+    return false;
+  }
+  ssize_t n;
+  do {
+    n = send(fd, packet, total, MSG_DONTWAIT | MSG_NOSIGNAL);
+  } while (n < 0 && errno == EINTR);
+  if (n < 0) {
+    return false;
+  }
+  if (static_cast<size_t>(n) != total) {
+    errno = EIO;
+    return false;
+  }
+  return true;
 }
 
 bool A2dpCommand(int ctrl, uint8_t cmd) {
@@ -152,6 +197,11 @@ int StartA2dpStream(int* ctrl_out, int* data_out) {
     loge("classic a2dp ctrl connect failed: %s", strerror(errno));
     return -1;
   }
+  timeval timeout;
+  timeout.tv_sec = kA2dpCtrlTimeoutSec;
+  timeout.tv_usec = 0;
+  setsockopt(ctrl, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+  setsockopt(ctrl, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
   if (!A2dpCommand(ctrl, kCmdCheckReady) || !A2dpCommand(ctrl, kCmdStart)) {
     close(ctrl);
     return -1;
@@ -367,6 +417,7 @@ void AudioThread() {
   int data = -1;
   uint64_t stream_start = 0;
   uint64_t frames_sent = 0;
+  uint64_t retry_at = 0;
 
   while (true) {
     bool connected = ClassicSpeakerConnected();
@@ -390,7 +441,7 @@ void AudioThread() {
     FD_SET(server, &fds);
     int maxfd = server;
     for (const Client& client : clients) {
-      if (client.fd >= 0) {
+      if (client.fd >= 0 && client.queued.size() / 2 < kQueueLimitFrames) {
         FD_SET(client.fd, &fds);
         if (client.fd > maxfd) {
           maxfd = client.fd;
@@ -432,22 +483,45 @@ void AudioThread() {
       continue;
     }
     if (data < 0) {
+      if (NowUs() < retry_at) {
+        // Keep draining clients in real time while the stream is down.
+        uint64_t drop_due = (NowUs() - stream_start) * static_cast<uint64_t>(kOutRate) / 1000000ull;
+        if (drop_due > frames_sent + kMaxCatchUpFrames) {
+          stream_start = NowUs();
+          frames_sent = 0;
+          drop_due = 0;
+        }
+        while (frames_sent + kMixFrames <= drop_due) {
+          MixChunk(&clients, &mixed);
+          frames_sent += kMixFrames;
+        }
+        continue;
+      }
       if (StartA2dpStream(&ctrl, &data) < 0) {
-        usleep(200000);
+        stream_start = NowUs();
+        frames_sent = 0;
+        retry_at = stream_start + 500000;
         continue;
       }
       stream_start = NowUs();
       frames_sent = 0;
     }
 
-    uint64_t due = (NowUs() - stream_start) * static_cast<uint64_t>(kOutRate) / 1000000ull;
+    uint64_t now = NowUs();
+    uint64_t due = (now - stream_start) * static_cast<uint64_t>(kOutRate) / 1000000ull;
+    if (due > frames_sent + kMaxCatchUpFrames) {
+      stream_start = now;
+      frames_sent = 0;
+      due = 0;
+    }
     while (frames_sent + kMixFrames <= due + (kMixFrames / 2)) {
       MixChunk(&clients, &mixed);
       if (!WriteA2dpPcm(data, mixed.data(), mixed.size() * sizeof(int16_t))) {
         loge("classic a2dp pcm write failed: %s", strerror(errno));
         StopA2dpStream(&ctrl, &data);
-        stream_start = 0;
+        stream_start = NowUs();
         frames_sent = 0;
+        retry_at = stream_start + 500000;
         break;
       }
       frames_sent += kMixFrames;

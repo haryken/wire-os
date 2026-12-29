@@ -11,7 +11,7 @@ S = "${UNPACKDIR}"
 inherit externalsrc
 EXTERNALSRC = "${WORKSPACE}/anki/anki-ble"
 
-DEPENDS += "libhardware libcutils"
+DEPENDS += "libhardware libcutils alsa-lib tinyalsa"
 
 do_compile[nostamp] = "1"
 do_compile() {
@@ -21,26 +21,33 @@ do_compile() {
 }
 
 do_install() {
-    install -d ${D}${bindir}
-    install -d ${D}${libdir}
+    install -d ${D}${libdir}/${BPN}
     install -d ${D}/anki/bin
     install -d ${D}${sysconfdir}/systemd/system/vic-anim.service.d
 
-    install -m 0755 ${B}/ankibluetoothd ${D}${bindir}/ankibluetoothd
-    install -m 0755 ${B}/tinyplay ${D}${bindir}/tinyplay
+    # Staged here and moved into ${bindir} by wire_bt_audio_rootfs_hook, so the
+    # stock ankibluetoothd and tinyalsa packages cannot overwrite them.
+    install -m 0755 ${B}/ankibluetoothd ${D}${libdir}/${BPN}/ankibluetoothd
+    install -m 0755 ${B}/tinyplay ${D}${libdir}/${BPN}/tinyplay
     install -m 0755 ${B}/libwirebtaudio.so ${D}${libdir}/libwirebtaudio.so
     install -m 0755 ${B}/xiaozhi-play ${D}/anki/bin/xiaozhi-play
     install -m 0644 ${THISDIR}/wire-bt-audio/bt-audio.conf ${D}${sysconfdir}/systemd/system/vic-anim.service.d/bt-audio.conf
 }
 
-FILES:${PN} += "${bindir}/ankibluetoothd"
-FILES:${PN} += "${bindir}/tinyplay"
+# libwirebtaudio.so is an unversioned LD_PRELOAD library and belongs in the
+# runtime package.
+SOLIBS = ".so"
+FILES_SOLIBSDEV = ""
+
+FILES:${PN} += "${libdir}/${BPN}"
 FILES:${PN} += "${libdir}/libwirebtaudio.so"
 FILES:${PN} += "/anki/bin/xiaozhi-play"
 FILES:${PN} += "${sysconfdir}/systemd/system/vic-anim.service.d/bt-audio.conf"
 
-RDEPENDS:${PN} += "tinyalsa"
+RDEPENDS:${PN} += "tinyalsa alsa-lib libhardware libcutils"
 
-INSANE_SKIP:${PN} += "already-stripped ldflags libdir"
+# libc++.so.1, libc++abi.so.1 and libunwind.so.1 come from victor, which
+# excludes its libraries from shlib tracking.
+INSANE_SKIP:${PN} += "already-stripped ldflags libdir file-rdeps"
 INHIBIT_PACKAGE_STRIP = "1"
 INHIBIT_PACKAGE_DEBUG_SPLIT = "1"
