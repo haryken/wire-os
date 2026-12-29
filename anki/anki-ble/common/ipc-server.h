@@ -81,6 +81,14 @@ class IPCServer : public IPCEndpoint {
                                                 int timeout) {}
   virtual void SetAdapterName(const std::string& name) {}
   virtual void DisconnectByAddress(const std::string& address) {}
+  virtual void StartClassicScan(const int sockfd) { (void) sockfd; }
+  virtual void StopClassicScan(const int sockfd) { (void) sockfd; }
+  virtual void ClassicConnect(const std::string& address) { (void) address; }
+  virtual void ClassicDisconnect(const std::string& address) { (void) address; }
+  virtual void ClassicForget(const std::string& address) { (void) address; }
+  virtual void GetClassicStatus(const int sockfd) { (void) sockfd; }
+  void OnClassicScanResults(int scanning, const std::vector<ClassicDeviceRecord>& records);
+  void OnClassicStatus(const OnClassicStatusArgs& status);
  private:
   void AcceptWatcherCallback(ev::io& w, int revents);
   ev::io* accept_watcher_;

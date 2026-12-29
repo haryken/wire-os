@@ -16,6 +16,7 @@
 #include "anki_ble_uuids.h"
 #include "ble_advertise_settings.h"
 #include "btstack.h"
+#include "classic_speaker.h"
 #include "btutils.h"
 #include "gatt_constants.h"
 #include "include_ev.h"
@@ -30,6 +31,17 @@
 #include <string.h>
 
 static Anki::BluetoothDaemon::Agent* sAgent = nullptr;
+static struct ev_loop* sClassicLoop = nullptr;
+static ev_async sClassicAsync;
+
+static void OnClassicAsync(struct ev_loop* loop, ev_async* watcher, int revents) {
+  (void) loop;
+  (void) watcher;
+  (void) revents;
+  if (sAgent) {
+    sAgent->PublishClassic();
+  }
+}
 
 namespace Anki {
 namespace BluetoothDaemon {
@@ -49,6 +61,12 @@ Agent::Agent(struct ev_loop* loop)
   cbs.characteristic_read_cb = &Agent::StaticCentralCharacteristicReadCallback;
   cbs.descriptor_read_cb = &Agent::StaticCentralDescriptorReadCallback;
   Anki::BluetoothStack::SetCallbacks(&cbs);
+  sAgent = this;
+  Anki::BluetoothStack::ClassicSetNotify([]() {
+    if (sClassicLoop) {
+      ev_async_send(sClassicLoop, &sClassicAsync);
+    }
+  });
 }
 
 void Agent::TransmitNextNotification()
@@ -533,6 +551,56 @@ void Agent::SetAdapterName(const std::string& name) {
   }
 }
 
+void Agent::PublishClassic() {
+  int scanning = 0;
+  std::vector<ClassicDeviceRecord> records;
+  BluetoothStack::ClassicSnapshot(&scanning, &records);
+  OnClassicScanResults(scanning, records);
+  OnClassicStatus(BluetoothStack::ClassicStatus());
+}
+
+void Agent::StartClassicScan(const int sockfd) {
+  logv("Agent::StartClassicScan(sockfd = %d)", sockfd);
+  classic_scan_ipc_clients_.insert(sockfd);
+  if (!BluetoothStack::ClassicStartScan()) {
+    loge("classic scan failed to start");
+  }
+  PublishClassic();
+}
+
+void Agent::StopClassicScan(const int sockfd) {
+  classic_scan_ipc_clients_.erase(sockfd);
+  if (classic_scan_ipc_clients_.empty()) {
+    BluetoothStack::ClassicStopScan();
+  }
+  PublishClassic();
+}
+
+void Agent::ClassicConnect(const std::string& address) {
+  logi("Agent::ClassicConnect(%s)", address.c_str());
+  if (!BluetoothStack::ClassicConnect(address)) {
+    loge("classic connect failed for %s", address.c_str());
+  }
+  PublishClassic();
+}
+
+void Agent::ClassicDisconnect(const std::string& address) {
+  logi("Agent::ClassicDisconnect(%s)", address.c_str());
+  BluetoothStack::ClassicDisconnect(address);
+  PublishClassic();
+}
+
+void Agent::ClassicForget(const std::string& address) {
+  logi("Agent::ClassicForget(%s)", address.c_str());
+  BluetoothStack::ClassicForget(address);
+  PublishClassic();
+}
+
+void Agent::GetClassicStatus(const int sockfd) {
+  (void) sockfd;
+  PublishClassic();
+}
+
 
 void Agent::OnPeerClose(const int sockfd) {
   logv("agent - OnPeerClose(sockfd = %d)", sockfd);
@@ -546,6 +614,7 @@ void Agent::OnPeerClose(const int sockfd) {
     outbound_connection_addresses_.erase(sockfd);
   }
   StopScan(sockfd);
+  StopClassicScan(sockfd);
   if (sockfd == inbound_handler_sock_fd_) {
     inbound_handler_sock_fd_ = -1;
     Disconnect(inbound_connection_id_);
@@ -572,7 +641,10 @@ void Agent::OnOutboundConnectionChange(const std::string& address,
 } // namespace Anki
 
 bool StartBLEAgent() {
-  sAgent = new Anki::BluetoothDaemon::Agent(ev_default_loop(EVBACKEND_SELECT));
+  sClassicLoop = ev_default_loop(EVBACKEND_SELECT);
+  ev_async_init(&sClassicAsync, OnClassicAsync);
+  ev_async_start(sClassicLoop, &sClassicAsync);
+  sAgent = new Anki::BluetoothDaemon::Agent(sClassicLoop);
   sAgent->ListenForIPCConnections();
   return sAgent->StartPeripheral();
 }

@@ -29,6 +29,7 @@ class Agent : public IPCServer {
  public:
   Agent(struct ev_loop* loop);
   bool StartPeripheral();
+  void PublishClassic();
 
  protected:
   virtual void OnOutboundConnectionChange(const std::string& address,
@@ -60,6 +61,12 @@ class Agent : public IPCServer {
                                                 int timeout);
   virtual void SetAdapterName(const std::string& name);
   virtual void DisconnectByAddress(const std::string& address);
+  virtual void StartClassicScan(const int sockfd);
+  virtual void StopClassicScan(const int sockfd);
+  virtual void ClassicConnect(const std::string& address);
+  virtual void ClassicDisconnect(const std::string& address);
+  virtual void ClassicForget(const std::string& address);
+  virtual void GetClassicStatus(const int sockfd);
 
 
  private:
@@ -148,6 +155,7 @@ class Agent : public IPCServer {
   std::string scan_filter_service_uuid_;
   std::map<int, std::set<std::string>> outbound_connection_addresses_;
   std::set<int> scanning_ipc_clients_;
+  std::set<int> classic_scan_ipc_clients_;
 };
 
 } // namespace BluetoothDaemon

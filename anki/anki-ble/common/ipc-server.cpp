@@ -20,6 +20,7 @@
 #include <algorithm>
 
 #include <errno.h>
+#include <stddef.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -27,6 +28,12 @@
 
 namespace Anki {
 namespace BluetoothDaemon {
+
+static_assert(sizeof(IPCMessage) == 16, "IPC header size");
+static_assert(sizeof(ClassicDeviceRecord) == 98, "classic device record size");
+static_assert(sizeof(OnClassicScanResultsArgs) == 8, "classic scan header size");
+static_assert(sizeof(OnClassicStatusArgs) == 190, "classic status size");
+static_assert(offsetof(OnClassicStatusArgs, address) == 12, "classic status address offset");
 
 IPCServer::IPCServer(struct ev_loop* loop)
     : IPCEndpoint(loop)
@@ -60,6 +67,7 @@ bool IPCServer::ListenForIPCConnections()
   accept_watcher_ = new ev::io(loop_);
   accept_watcher_->set <IPCServer, &IPCServer::AcceptWatcherCallback> (this);
   accept_watcher_->start(sockfd_, ev::READ);
+  return true;
 }
 
 void IPCServer::AcceptWatcherCallback(ev::io& w, int revents)
@@ -217,10 +225,61 @@ void IPCServer::OnReceiveIPCMessage(const int sockfd,
         DisconnectByAddress(std::string(args->address));
       }
       break;
+    case IPCMessageType::StartClassicScan:
+      logv("ipc-server: StartClassicScan received");
+      StartClassicScan(sockfd);
+      break;
+    case IPCMessageType::StopClassicScan:
+      logv("ipc-server: StopClassicScan received");
+      StopClassicScan(sockfd);
+      break;
+    case IPCMessageType::ClassicConnect:
+      logv("ipc-server: ClassicConnect received");
+      if (data.size() >= sizeof(ClassicAddressArgs)) {
+        ClassicAddressArgs* args = (ClassicAddressArgs *) data.data();
+        ClassicConnect(std::string(args->address));
+      }
+      break;
+    case IPCMessageType::ClassicDisconnect:
+      logv("ipc-server: ClassicDisconnect received");
+      if (data.size() >= sizeof(ClassicAddressArgs)) {
+        ClassicAddressArgs* args = (ClassicAddressArgs *) data.data();
+        ClassicDisconnect(std::string(args->address));
+      }
+      break;
+    case IPCMessageType::ClassicForget:
+      logv("ipc-server: ClassicForget received");
+      if (data.size() >= sizeof(ClassicAddressArgs)) {
+        ClassicAddressArgs* args = (ClassicAddressArgs *) data.data();
+        ClassicForget(std::string(args->address));
+      }
+      break;
+    case IPCMessageType::GetClassicStatus:
+      logv("ipc-server: GetClassicStatus received");
+      GetClassicStatus(sockfd);
+      break;
     default:
       loge("ipc-server: Unknown IPC message (%d)", (int) type);
       break;
   }
+}
+
+void IPCServer::OnClassicScanResults(int scanning, const std::vector<ClassicDeviceRecord>& records)
+{
+  uint32_t args_length = sizeof(OnClassicScanResultsArgs) + (sizeof(ClassicDeviceRecord) * records.size());
+  OnClassicScanResultsArgs* args = (OnClassicScanResultsArgs *) malloc_zero(args_length);
+  args->scanning = scanning;
+  args->record_count = (int) records.size();
+  for (int i = 0; i < args->record_count; i++) {
+    memcpy(&(args->records[i]), &(records[i]), sizeof(ClassicDeviceRecord));
+  }
+  SendMessageToAllPeers(IPCMessageType::OnClassicScanResults, args_length, (uint8_t *) args);
+  free(args);
+}
+
+void IPCServer::OnClassicStatus(const OnClassicStatusArgs& status)
+{
+  SendMessageToAllPeers(IPCMessageType::OnClassicStatus, sizeof(status), (uint8_t *) &status);
 }
 
 void IPCServer::OnPeerClose(const int sockfd)

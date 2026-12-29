@@ -30,6 +30,7 @@ int __android_log_write(int prio, const char *tag, const char *msg) {
   if (prio >= sMinLogLevel) {
     std::cout << msg << std::endl;
   }
+  return 0;
 }
 #endif
 

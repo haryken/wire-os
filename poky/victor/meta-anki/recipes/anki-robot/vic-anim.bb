@@ -21,3 +21,5 @@ do_install:append () {
 
 FILES:${PN} += "${systemd_unitdir}/system/"
 SYSTEMD_SERVICE:${PN} = "${SERVICE_FILE}"
+
+RDEPENDS:${PN} += "wire-bt-audio"

@@ -65,6 +65,8 @@ Cloud **không** phát bài Christmas trên ALSA. `vic-anim` chuẩn bị PCM l�
 
 Gain phát: `makeup=8.0` + limiter, rồi × `master_volume`. Log `Christmas.AudioReady` / `Christmas.AudioStart`.
 
+Khi `/tmp/wire-bt-route` là `1`, `xiaozhi-play` gửi bài sang loa Bluetooth. `master_volume=0` vẫn tắt loa trong, nhưng không chặn bài Christmas trên loa Bluetooth; lúc đó clip dùng mức Medium.
+
 ---
 
 ## 3. Source đã đo

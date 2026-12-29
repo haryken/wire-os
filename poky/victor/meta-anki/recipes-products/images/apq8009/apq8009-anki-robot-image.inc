@@ -23,6 +23,7 @@ IMAGE_INSTALL += "${@oe.utils.conditional('CLOUDLESS', '1', 'vic-cloudless', 'vi
 
 # Wire things
 IMAGE_INSTALL += "wired"
+IMAGE_INSTALL += "wire-bt-audio"
 IMAGE_INSTALL += "libpvictor"
 
 IMAGE_INSTALL += "avahi-daemon"

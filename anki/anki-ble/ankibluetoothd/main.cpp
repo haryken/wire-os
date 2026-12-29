@@ -12,13 +12,15 @@
 
 #include "include_ev.h"
 #include "btstack.h"
+#include "classic_speaker.h"
 #include "device_info.h"
 #include "log.h"
 #include "agent.h"
 #include "robot_name.h"
 
 #include <cutils/properties.h>
-#include <unistd.h>
+#include <signal.h>
+#include <string.h>
 
 static struct ev_loop* sDefaultLoop = ev_default_loop(EVBACKEND_SELECT);
 
@@ -71,6 +73,7 @@ int main(int argc, char *argv[]) {
   if (!Anki::BluetoothStack::RegisterGattServer()) {
     ExitHandler(1);
   }
+  Anki::BluetoothStack::ClassicSpeakerInit();
   if (!StartBLEAgent()) {
     ExitHandler(1);
   }

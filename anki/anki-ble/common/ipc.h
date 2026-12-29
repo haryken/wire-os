@@ -71,7 +71,15 @@ enum class IPCMessageType {
     RequestConnectionParameterUpdate,
     OnRequestConnectionParameterUpdateResult,
     SetAdapterName,
-    DisconnectByAddress
+    DisconnectByAddress,
+    StartClassicScan,
+    StopClassicScan,
+    ClassicConnect,
+    ClassicDisconnect,
+    ClassicForget,
+    GetClassicStatus,
+    OnClassicScanResults,
+    OnClassicStatus
 };
 
 typedef struct __attribute__ ((__packed__)) IPCMessage {
@@ -234,6 +242,37 @@ typedef struct __attribute__ ((__packed__)) SetAdapterNameArgs {
 typedef struct __attribute__ ((__packed__)) DisconnectByAddressArgs {
   char address[kAddressSize];
 } DisconnectByAddressArgs;
+
+const size_t kClassicNameSize = 64;
+const size_t kClassicErrorSize = 96;
+
+typedef struct __attribute__ ((__packed__)) ClassicAddressArgs {
+  char address[kAddressSize];
+} ClassicAddressArgs;
+
+typedef struct __attribute__ ((__packed__)) ClassicDeviceRecord {
+  char address[kAddressSize];
+  char name[kClassicNameSize];
+  int rssi;
+  int cod;
+  int bonded;
+  int connected;
+} ClassicDeviceRecord;
+
+typedef struct __attribute__ ((__packed__)) OnClassicScanResultsArgs {
+  int scanning;
+  int record_count;
+  ClassicDeviceRecord records[];
+} OnClassicScanResultsArgs;
+
+typedef struct __attribute__ ((__packed__)) OnClassicStatusArgs {
+  int scanning;
+  int bonding;
+  int connected;
+  char address[kAddressSize];
+  char name[kClassicNameSize];
+  char error[kClassicErrorSize];
+} OnClassicStatusArgs;
 
 class IPCEndpoint {
  public:

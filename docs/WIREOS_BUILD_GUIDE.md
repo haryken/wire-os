@@ -86,6 +86,8 @@ Từ root `wire-os`:
 ./build/build.sh -bt devcloudless -v 100
 ```
 
+Lệnh này tự chạy trong Docker image `vic-yocto-builder-7`. Không cần gọi `docker` riêng. Cờ `-nd` bỏ Docker, nhưng Yocto trên máy này cần `/bin/sh` trỏ tới `bash`.
+
 | Phần | Ý nghĩa |
 |------|---------|
 | `-bt devcloudless` | Image cloudless (Xiaozhi / `vic-cloudless`) |
@@ -104,6 +106,24 @@ Agent/AI: khi user nói “build OTA” / “build full” / “build image” m
 | OTA với lệnh trên | `_build/vicos-3.0.1.100d.ota` (**VERIFIED** naming + on-disk example) |
 
 **Discrepancy (document as found):** root `README.md` says `./_build/3.0.1.<increment>.ota`. Actual packaging + `upload.sh` + on-disk artifacts use `vicos-$(os-version).ota` with a `d` / `oskr` suffix from `anki-version.bb`. Prefer `vicos-*.ota` when looking for artifacts.
+
+### Loa Bluetooth trong image
+
+**VERIFIED** từ recipe, 2026-12-29. Chưa build lại file `.ota` sau thay đổi này.
+
+Khi loa Bluetooth đang kết nối, `/tmp/wire-bt-route` là `1`. Tiếng hệ thống đi từ `vic-anim` qua `LD_PRELOAD=/usr/lib/libwirebtaudio.so`. Tiếng Xiaozhi, múa lân, Merry Christmas, giơ tay / bắn súng, giả chó và giả mèo đi qua `/anki/bin/xiaozhi-play`. Nhạc dùng `/usr/bin/tinyplay`, bản này chuyển PCM sang daemon rồi mới gọi `/usr/bin/tinyplay.stock` khi không có loa Bluetooth. Khi phát `xiaozhi_music.fifo` qua Bluetooth, `/usr/bin/tinyplay` đọc lại `master_volume` khoảng mỗi 200 ms và chỉnh độ to của nhạc theo mức đó. Mức `0` tắt tiếng nhạc. Tiếng AI vẫn theo `tts_gain_pct`.
+
+`wire-bt-audio.bb` biên dịch bằng SDK `5.3.0-r07`, `ankibluetoothd` giữ `-O0`, rồi cài:
+
+- `/usr/bin/ankibluetoothd`
+- `/usr/bin/tinyplay`
+- `/usr/lib/libwirebtaudio.so`
+- `/anki/bin/xiaozhi-play`
+- `/etc/systemd/system/vic-anim.service.d/bt-audio.conf`
+
+`ankibluetoothd_%.bbappend` xóa daemon dựng sẵn để khỏi trùng đường dẫn. `tinyalsa_%.bbappend` đổi player gốc thành `/usr/bin/tinyplay.stock`.
+
+`master_volume=0` chỉ tắt loa trong. Khi route Bluetooth đang bật, các clip PCM trên vẫn phát sang loa Bluetooth ở mức Medium. Bản `vic-anim` trên robot phải là bản có kiểm tra `/tmp/wire-bt-route`. Lần đo 2026-12-28 trên `192.168.100.45`, volume đang `0` và robot vẫn chạy `vic-anim` cũ, nên múa lân, Merry Christmas và bắn súng không được phát. Ngày 2026-12-29 robot không còn ở địa chỉ đó, chưa nghe lại được.
 
 ### Install on robot
 
@@ -458,7 +478,7 @@ make
 
 `deploy.sh` deploys `extra/xiaozhi-play` (ALSA player), `xiaozhi-play-bridge` unit/script, and restarts `anki-robot.target`.  
 **VERIFIED gap (fixed in `deploy.sh` 2026-12-19):** older `deploy.sh` shipped **bridge only** — robots missing `/anki/bin/xiaozhi-play` fell back to `tinyplay` (no `-n`) and Hands Up / TTS SFX could stay silent. Always confirm the real ARM binary from `extra/xiaozhi-play`, not a symlink to `tinyplay`.  
-Bridge/player files are in `deploy.sh` but **not** in `vic-cloudless.bb` `do_install` (**VERIFIED** gap) — OTA image may lack them unless added elsewhere (**UNVERIFIED** whether another recipe installs them).  
+`deploy.sh` vẫn đẩy `xiaozhi-play` khi hot-deploy. Bản OTA lấy player này từ recipe `wire-bt-audio`, không từ `vic-cloudless.bb`.  
 **Build tip:** use Go **1.24.x** for ARM `vic-cloud` — Go **1.26** produced a segfaulting binary on-robot (**VERIFIED** Vector-S8G5 2026-12-18). `make` calls `go` from `PATH`. On this machine that is Go 1.26 unless `PATH` starts with `$HOME/.anki/go/dist/1.24.4/go/bin`. After build, `strings build/vic-cloud | grep -m1 go1.24.4` (**VERIFIED** 2026-12-20).
 
 **Must re-run after victor hot-deploy** — see §3 “cloudless wipe”. Existing `build/vic-cloud` + `build/en-US/` can be redeployed without rebuilding if artifacts are already present (**VERIFIED** 2026-08-08).
@@ -606,7 +626,7 @@ ssh -i ~/ssh_root_key root@<ip> '
 2. **`build/deps.sh` missing** but referenced by `build/run.sh` / `shell.sh` (**VERIFIED**).
 3. **wired toolchain split:** `Makefile` = SDK 5.3.0-r07; `build.sh` = 4.0.0-r05 (**VERIFIED**).
 4. **wired `vector-gobot`:** required by `Makefile`; often absent locally — use `CGO_ENABLED=0` cross-build (**VERIFIED** 2026-08-08).
-5. **xiaozhi-play-bridge:** deployed by `deploy.sh`, not by `vic-cloudless.bb` install (**VERIFIED**).
+5. **xiaozhi-play:** OTA cài `/anki/bin/xiaozhi-play` từ `wire-bt-audio.bb`. `xiaozhi-play-bridge` vẫn chỉ đi theo `deploy.sh`, không nằm trong `vic-cloudless.bb` (**VERIFIED**).
 6. **fault-code unit vs install path mismatch** (**VERIFIED** in sources).
 7. **Victor Docker scripts need TTY/Docker:** `build-v.sh` / `deploy-v.sh` fail on WSL without Docker; use bare-metal scripts in §3 (**VERIFIED**).
 8. **`setenv.sh` aliases:** `vbuild` / `vdeploy` do not work in non-interactive shells — call `project/victor/scripts/*.sh` directly (**VERIFIED**).
@@ -627,6 +647,7 @@ ssh -i ~/ssh_root_key root@<ip> '
 | “build victor” / deploy `/anki` / anim/engine | §3 + **§8.0 / §8.1** first; full §8.3 only if needed |
 | “build vic-cloudless” / Xiaozhi cloud / vic-cloud Go | §5 Vic-cloudless (+ §8) |
 | “build OTA” / full image / Yocto / `vicos-*.ota` | §2 → chạy `./build/build.sh -bt devcloudless -v 100` |
+| Loa Bluetooth / tiếng không vào tai nghe | §2 phần loa Bluetooth |
 | “build service vic-anim / vic-engine / …” | §6 (bins from Victor) + §3 + **§8.1** |
 | “hot deploy” / replace binary only | **§8.0 decision table** |
 | “cloudless image” | §2 (cùng lệnh OTA mặc định) + §5 |

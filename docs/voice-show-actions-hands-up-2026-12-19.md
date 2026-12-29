@@ -169,7 +169,7 @@ Cách làm lại:
 
 Tiếng giơ tay / né đạn và tiếng múa lân dùng **cùng** gain phát, chỉnh một lần cho cả hai.
 
-- Nhân gain phát **`makeup=8.0`** (đã nâng từ 6.0), rồi qua limiter (ceiling 0.95×32767, release 0.08), rồi vẫn nhân đường cong `master_volume` (Low −19 dB … High 1.0). Mute thì không phát.
+- Nhân gain phát **`makeup=8.0`** (đã nâng từ 6.0), rồi qua limiter (ceiling 0.95×32767, release 0.08), rồi vẫn nhân đường cong `master_volume` (Low −19 dB … High 1.0). Mute thì không phát trên loa trong. Khi `/tmp/wire-bt-route` là `1`, tiếng giơ tay, né và bắn vẫn phát sang loa Bluetooth ở mức Medium.
 - Log: `HandsUp.AudioReady` / `LionDance.AudioStart` với `master_volume=… scale=… makeup=8.00`.
 - Medium `scale=0.282` × makeup 8.0 ≈ mức Medium cao hơn file gốc khoảng 7 dB. `kHandsUpMakeupGain` và `kLionMakeupGain` phải giữ bằng nhau.
 - Không dùng `tts_gain_pct` / mức loa thoại.

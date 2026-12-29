@@ -17,6 +17,7 @@
 #include "bluetooth_gatt.h"
 #include "btstack_callbacks.h"
 
+#include <hardware/bluetooth.h>
 #include <string>
 
 namespace Anki {
@@ -64,6 +65,7 @@ int RequestConnectionParameterUpdate(const std::string& address,
                                      int latency,
                                      int timeout);
 
+const bt_interface_t* GetBtInterface();
 
 } // namespace BluetoothStack
 } // namespace Anki

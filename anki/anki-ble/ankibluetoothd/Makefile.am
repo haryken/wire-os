@@ -33,6 +33,8 @@ bin_PROGRAMS = ankibluetoothd
 ankibluetoothd_CC = @CC@
 ankibluetoothd_SOURCES = 	main.cpp \
 				btstack.cpp \
+				classic_speaker.cpp \
+				classic_audio.cpp \
 				btutils.cpp \
 				agent.cpp \
 				device_info.cpp \

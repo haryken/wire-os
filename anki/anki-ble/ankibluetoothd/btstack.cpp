@@ -13,6 +13,7 @@
  **/
 
 #include "btstack.h"
+#include "classic_speaker.h"
 
 #include "anki_ble_uuids.h"
 #include "codeTimer.h"
@@ -675,10 +676,12 @@ static void adapter_properties_cb(bt_status_t status, int num_properties,
 static void remote_device_properties_cb(bt_status_t status, bt_bdaddr_t *bd_addr,
                                         int num_properties, bt_property_t *properties) {
   logv("%s", __FUNCTION__);
+  ClassicOnRemoteProperties(status, bd_addr, num_properties, properties);
 }
 
 static void device_found_cb(int num_properties, bt_property_t *properties) {
   logv("%s", __FUNCTION__);
+  ClassicOnDeviceFound(num_properties, properties);
 }
 
 static void bond_state_changed_cb(bt_status_t status, bt_bdaddr_t *bd_addr,
@@ -687,6 +690,7 @@ static void bond_state_changed_cb(bt_status_t status, bt_bdaddr_t *bd_addr,
        __FUNCTION__, bt_status_t_to_string(status).c_str(),
        bt_bdaddr_t_to_string(bd_addr).c_str(),
        bt_bond_state_t_to_string(state).c_str());
+  ClassicOnBondState(status, bd_addr, state);
 }
 
 static void acl_state_changed_cb(bt_status_t status, bt_bdaddr_t *bd_addr,
@@ -695,20 +699,24 @@ static void acl_state_changed_cb(bt_status_t status, bt_bdaddr_t *bd_addr,
        __FUNCTION__, bt_status_t_to_string(status).c_str(),
        bt_bdaddr_t_to_string(bd_addr).c_str(),
        bt_acl_state_t_to_string(state).c_str());
+  ClassicOnAclState(status, bd_addr, state);
 }
 
 static void discovery_state_changed_cb(bt_discovery_state_t state) {
   logv("%s", __FUNCTION__);
+  ClassicOnDiscoveryState(state);
 }
 
 static void pin_request_cb(bt_bdaddr_t *bd_addr, bt_bdname_t *bd_name,
                            uint32_t cod, bool min_16_digit) {
   logv("%s", __FUNCTION__);
+  ClassicOnPinRequest(bd_addr, bd_name, cod, min_16_digit);
 }
 
 static void ssp_request_cb(bt_bdaddr_t *bd_addr, bt_bdname_t *bd_name, uint32_t cod,
                            bt_ssp_variant_t pairing_variant, uint32_t pass_key) {
   logv("%s", __FUNCTION__);
+  ClassicOnSspRequest(bd_addr, bd_name, cod, pairing_variant, pass_key);
 }
 
 static void thread_evt_cb(bt_cb_thread_evt event) {
@@ -1653,9 +1661,15 @@ bool LoadBtStack() {
   return true;
 }
 
+const bt_interface_t* GetBtInterface() {
+  return sBtInterface;
+}
+
 void UnLoadBtStack() {
 
   logv("Unloading Bluetooth HAL module");
+
+  ClassicSpeakerCleanup();
 
   if (sBtGattInterface) {
     if (sBtGattServerIf > 0) {
@@ -1885,6 +1899,7 @@ bool StartGattService(BluetoothGattService* service) {
     return false;
   }
 
+  return false;
 }
 
 bool StopGattService(BluetoothGattService* service) {
@@ -1924,6 +1939,7 @@ bool StopGattService(BluetoothGattService* service) {
     return false;
   }
 
+  return false;
 }
 
 void ScheduleAdvertisementRestart() {

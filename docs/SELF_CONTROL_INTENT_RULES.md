@@ -21,6 +21,7 @@ Ví dụ:
 - Tóm tắt và trạng thái bàn cờ: `self.chess.*`, `self.xiangqi.*`, `self.caro.*`, `self.connect4.*`, `self.reversi.*`, `self.checkers.*`, `self.go9.*`.
 - Mô tả ảnh: `self.camera.analyze_photo`.
 - Hiện hoặc tắt mã QR trang cấu hình: `self.vector.show_web_qr`, `self.vector.hide_web_qr`.
+- Loa Bluetooth: `self.bluetooth.scan`, `self.bluetooth.status`, `self.bluetooth.connect`, `self.bluetooth.disconnect`. Các tool này gọi `/api/mods/Bluetooth/` của `wired`. Quét chờ tối đa 14 giây và kết nối chờ tối đa 15 giây, nên `turn.go` giữ lượt nói trong lúc tool chạy. Loa đã lưu được tìm theo tên người dùng đặt (`alias`) hoặc tên gốc, không phân biệt dấu và chữ hoa. Thiết bị mới chỉ được kết nối khi người dùng gọi đúng tên trong kết quả quét.
 
 Quy tắc âm thanh theo âm lượng hệ thống, chờ intent kết thúc, và gửi `xong hành động` chỉ áp dụng khi tool chạy một intent của engine. Khi đó tiếng phát ra là hiệu ứng, animation, hoặc giọng đọc của engine.
 
@@ -69,7 +70,7 @@ Khi chế độ nói xong mới làm đang bật, câu mô tả phải phát h�
 Âm thanh của intent là âm thanh hệ thống: hiệu ứng, animation, và giọng đọc do engine tạo. Các âm này phải to nhỏ theo `master_volume`, giống các self-control khác.
 
 - `master_volume` từ 0 đến 5 tương ứng mức RX `0`, `52`, `62`, `72`, `78`, `84`.
-- Clip intent phát qua ALSA MultiMedia2 không đi qua Wwise `Robot_Vic_Volume`. Ngoài mức RX, PCM phải nhân thêm đường cong đó so với mức High: Low −19 dB, MediumLow −14, Medium −8, MediumHigh −3, High +3. Mute thì không phát.
+- Clip intent phát qua ALSA MultiMedia2 không đi qua Wwise `Robot_Vic_Volume`. Ngoài mức RX, PCM phải nhân thêm đường cong đó so với mức High: Low −19 dB, MediumLow −14, Medium −8, MediumHigh −3, High +3. Mute thì không phát trên loa trong. Khi `/tmp/wire-bt-route` là `1`, clip PCM của intent vẫn phát sang loa Bluetooth ở mức Medium.
 - Nhạc lân và SFX giơ tay / né đạn cùng trong `vic-anim`: gain phát **`makeup=8.0`** + limiter, rồi × `scale` theo `master_volume`. Hai show giữ cùng số makeup. Log `LionDance.AudioStart` / `HandsUp.AudioReady` với `master_volume`, `scale`, `makeup`.
 - Giọng AI dùng mức loa thoại riêng (`tts_rx_mode`, `tts_rx_gain`, `tts_gain_pct`). Mức này chỉ dành cho lúc AI đang nói.
 - Trước khi intent bắt đầu phát âm thanh hệ thống, trả loa về mức hệ thống bằng `alsaRestoreSystemRX()`.
